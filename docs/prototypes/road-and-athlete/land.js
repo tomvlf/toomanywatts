@@ -8,6 +8,7 @@ import { FIGURES } from '../figures-3d/figures.js';
 import { D } from '../../../src/lib/ui/art/draw.js';
 import { P } from '../../../src/lib/ui/art/places.js';
 import { L } from '../../../src/lib/ui/art/lands.js';
+import { WATERS } from '../../../src/lib/ui/art/waters.js';
 import { GOALS } from '../../../src/lib/ui/art/goals.js';
 import { ROAD } from '../../../src/lib/ui/art/road.js';
 
@@ -89,10 +90,26 @@ const milestone = (cap, dark, grass) => {
  */
 export function landRoad(
 	canvas,
-	{ goalId, size, spot, goal, weeks, current, now, wide, who, sport, people }
+	{ goalId, size, spot: onRoad, goal, weeks, current, now, wide, who, sport, people }
 ) {
+	/** From 0 to 1: how far the land behind the finish has come up. */
+	const risen = (at) => ease(goal - 2.6, goal - 0.3, at);
+	/**
+	 * Where a place is on the screen. What lies behind the finish stays hidden below the last hill and
+	 * comes up when you get to the top, as it does on a real climb.
+	 */
+	const spot = (place, at) => {
+		const p = onRoad(place, at);
+		if (place <= goal) return p;
+		const crest = onRoad(goal, at);
+		// The sides of the last hill lie lower than its top; the land behind starts below those too.
+		const side = size.rise * 0.42 * Math.max(0.12, 1 - crest.s * 1.15);
+		const low = crest.y + Math.min(1, place - goal) * (70 * p.s + side);
+		return { ...p, y: low + (p.y - low) * risen(at) };
+	};
 	const look = GOALS[goalId];
 	const grows = GROWS[goalId];
+	const coast = goalId === 'holiday';
 	const { w, h, top, me, mid, step } = size;
 	const dpr = Math.min(globalThis.devicePixelRatio || 1, 2);
 	canvas.width = Math.round(w * dpr);
@@ -142,7 +159,12 @@ export function landRoad(
 		...e,
 		draw: make(e.art(), [-130, -130, 260, 165], 1.2 * (e.size ?? 1), tone(look.wood, 0.5))
 	}));
-	const finish = make(look.finish(), [-150, -170, 300, 200], 1.25);
+	/** On the coast the arch is red, because a blue one is lost against the sea. */
+	const colors = { '#1f8fa8': '#e8483f', '#15697d': '#b0221a', '#e8483f': '#1f6fa8' };
+	const arch = coast
+		? look.finish().replace(/#(1f8fa8|15697d|e8483f)/g, (c) => colors[c])
+		: look.finish();
+	const finish = make(arch, [-150, -170, 300, 200], 1.25);
 	const shirts = ['#f0533f', '#1d8388', '#fbb13c', '#6a56c8', '#ffffff'];
 	const crowd = [3, 9].map((seed) =>
 		make(
@@ -151,23 +173,48 @@ export function landRoad(
 			1.1
 		)
 	);
+	/** What stands on the beach: [aside, how far from the water, drawing, size]. */
+	const seaside = coast
+		? (() => {
+				const shade = [
+					['#e8483f', '#fff6ea'],
+					['#fbb13c', '#fff6ea'],
+					['#1f8fa8', '#fff6ea']
+				].map(([a, b]) => make(WATERS.parasol(a, b), [-24, -40, 60, 46], 0.9));
+				const roll = D.dice(12);
+				const list = P.range(22, (i) => [
+					(i - 10.5) * 33 + roll() * 16,
+					9 + roll() * 14,
+					i % 4 === 3 ? crowd[i % 2] : shade[i % 3],
+					i % 4 === 3 ? 0.5 : 0.62 + roll() * 0.12
+				]);
+				return list.sort((a, b) => a[1] - b[1]);
+			})()
+		: [];
 	const grassy = tone(look.wood, 0.7);
 	const stones = [
 		make(milestone('#f0533f', '#c93a2c', grassy), [-26, -40, 52, 48], 1.7),
 		make(milestone('#3d8f6b', '#2c6f52', grassy), [-26, -40, 52, 48], 1.7)
 	];
 	const spread = Math.max(1, w / 430);
-	/** The hills from the goal to the start, each with everything that lies or stands on it. */
-	const hills = [{ place: goal, seed: 0.4, j: 0 }];
+	/**
+	 * The hills from far to near, each with everything that lies or stands on it. Two lie behind the
+	 * finish, so the land and the road go on there; on the coast the last one is the beach.
+	 */
+	const hills = [
+		{ place: goal + (coast ? 1.9 : 2.3), seed: 3.1, j: 93, behind: true, beach: coast },
+		{ place: goal + 1.05, seed: 1.7, j: 94, behind: true },
+		{ place: goal, seed: 0.4, j: 0, last: true }
+	];
 	for (let j = Math.floor((goal - 0.9) / HILL); j >= 0; j--)
 		hills.push({ place: j * HILL + 0.35, seed: j, j });
-	hills.forEach((hill, i) => {
+	hills.forEach((hill) => {
 		const roll = D.dice(40 + hill.j);
 		/** The stones of the weeks stand on the inside of a bend; houses and fences outside. */
 		const inside = Math.sin(hill.place * 0.75) > 0 ? -1 : 1;
 		hill.outside = -inside;
 		const list = [];
-		if (!i) {
+		if (hill.last) {
 			for (const e of ends)
 				list.push({
 					aside: e.aside * u,
@@ -301,11 +348,45 @@ export function landRoad(
 			);
 		}).join('');
 	};
-	// The coast has the sea there.
-	const far = layer(
-		h,
-		look.far({ w, h, y: top, u, wide }) + (goalId === 'holiday' ? '' : between())
-	);
+	/** The sea between the horizon and the beach: light, small waves, boats and a headland. */
+	const sea = () => {
+		const roll = D.dice(17);
+		const y0 = top + 62 * u;
+		const deep = size.rise * 0.62;
+		/** Short strokes that grow towards you. */
+		const strokes = (count, x, width, color, alpha) =>
+			D.line(
+				P.range(count, () => {
+					const t = roll();
+					const long = (5 + 26 * t) * u;
+					return `M${D.n(x + (roll() - 0.5) * width * (0.5 + t) - long / 2)} ${D.n(y0 + (8 + t * deep) * 1)}h${D.n(long)}`;
+				}).join(''),
+				color,
+				D.n(1.7 * u),
+				`opacity="${alpha}"`
+			);
+		const head = y0 + deep * 0.34;
+		return (
+			D.fill(`M-60 ${D.n(y0 + deep * 0.3)}H${w + 60}V${h}H-60z`, '#2b9db0', 'opacity=".35"') +
+			D.fill(`M-60 ${D.n(y0 + deep * 0.55)}H${w + 60}V${h}H-60z`, '#3fb0ba', 'opacity=".35"') +
+			strokes(Math.round(w / 9), w * 0.5, w * 1.3, '#bfeaea', 0.4) +
+			strokes(46, w * 0.72, 90 * u, '#ffe9a6', 0.75) +
+			P.group(w * 0.3, y0 + deep * 0.2, 0.95 * u, WATERS.sail('#7a2c3e', '#fffaf2', '#fbb13c')) +
+			P.group(w * 0.9, y0 + deep * 0.12, 0.7 * u, WATERS.sail('#fff6ea', '#fffaf2', '#e8483f')) +
+			P.group(w * 0.53, y0 + deep * 0.34, 1.25 * u, WATERS.sail('#e8483f', '#fffaf2', '#ffd9a0')) +
+			/* The headland on the left, with a lighthouse. */
+			D.fill(
+				`M-60 ${D.n(head - 26 * u)}C${D.n(w * 0.04)} ${D.n(head - 30 * u)} ${D.n(w * 0.1)} ${D.n(head - 14 * u)} ${D.n(w * 0.2)} ${D.n(head)}H-60z`,
+				blend(look.ground[0], look.rim, 0.1)
+			) +
+			D.fill(
+				`M-60 ${D.n(head - 8 * u)}C${D.n(w * 0.06)} ${D.n(head - 12 * u)} ${D.n(w * 0.12)} ${D.n(head - 5 * u)} ${D.n(w * 0.2)} ${D.n(head)}H-60z`,
+				blend(look.ground[0], look.ground[1], 0.5)
+			) +
+			P.group(w * 0.09, head - 12 * u, 0.8 * u, WATERS.lighthouse(look.ground[1]))
+		);
+	};
+	const far = layer(h, look.far({ w, h, y: top, u, wide }) + (coast ? sea() : between()));
 	/** The light of the sun that lies over the far land. */
 	const glow = ctx.createRadialGradient(w * 0.76, top, 0, w * 0.76, top, Math.max(w * 0.8, 320));
 	glow.addColorStop(0, `${look.rim}30`);
@@ -318,10 +399,10 @@ export function landRoad(
 	const stand = (x, y, k, flip = 1) =>
 		ctx.setTransform(dpr * k * flip, 0, 0, dpr * k, dpr * x, dpr * y);
 	/** The top of a hill as a line over the page, highest where the road crosses it, as in road.js. */
-	const topOf = ({ seed }, i, p) => {
-		const [y0, amp, long] = i
-			? [p.y, 6 + 14 * p.s, 80 + 150 * p.s]
-			: [p.y + 3, 8 + 7 * p.s, 90 + 140 * p.s];
+	const topOf = ({ seed, last }, p) => {
+		const [y0, amp, long] = last
+			? [p.y + 3, 8 + 7 * p.s, 90 + 140 * p.s]
+			: [p.y, 6 + 14 * p.s, 80 + 150 * p.s];
 		const drop = size.rise * 0.42 * Math.max(0.12, 1 - p.s * 1.15);
 		return (x) => {
 			const t = (x - mid) / long;
@@ -382,6 +463,46 @@ export function landRoad(
 	/** You ride on the right of the road, this share of its half from the middle. */
 	const SIDE = 0.5;
 	const turn = (at) => (Math.cos(at * 0.75) * 4.5 * Math.PI) / 180;
+	/** The beach behind the finish on the coast: shallow water, two lines of foam, sand and parasols. */
+	const beachAt = (i, at, lines) => {
+		// It starts below the lowest edge of the last hill, so it comes up from behind it.
+		const hidden = lines[hills.findIndex((hill) => hill.last)].low + 40 * u;
+		const real = onRoad(hills[i].place, at);
+		const p = { ...real, y: hidden + (real.y - hidden) * risen(at) };
+		const floor = Math.max(p.y, lines[i + 1].low);
+		/** The edge of the water, in a wide bay. */
+		const edge = (x) =>
+			p.y + 20 * u * ((x - w * 0.56) / w) ** 2 + 2.4 * u * Math.sin(x / (46 * u) + 1) - 2 * u;
+		const band = (down, color, alpha = 1) => {
+			ctx.globalAlpha = alpha;
+			ctx.beginPath();
+			ctx.moveTo(-OUT, floor);
+			for (let x = -OUT; x < w + OUT + 12; x += 12) ctx.lineTo(x, edge(x) + down(x));
+			ctx.lineTo(w + OUT + 12, floor);
+			ctx.closePath();
+			ctx.fillStyle = color;
+			ctx.fill();
+		};
+		page();
+		band((x) => (-22 + 3 * Math.sin(x / (30 * u))) * u, '#58b9c2', 0.55);
+		band((x) => (-12 + 2 * Math.sin(x / (22 * u) + 2)) * u, '#8ed6d2', 0.75);
+		band((x) => (-5.4 + 1.4 * Math.sin(x / (17 * u))) * u, '#ffffff', 0.9);
+		band((x) => (-3 + 1.4 * Math.sin(x / (17 * u) + 0.5)) * u, '#8ed6d2', 0.9);
+		band((x) => (-1.4 + Math.sin(x / (13 * u) + 1)) * u, '#ffffff', 0.9);
+		const sand = ctx.createLinearGradient(0, p.y, 0, p.y + 90 * u);
+		sand.addColorStop(0, '#f0c08c');
+		sand.addColorStop(0.16, '#ffe2b0');
+		sand.addColorStop(1, '#f3bd8d');
+		band(() => 0, sand);
+		ctx.globalAlpha = 1;
+		for (const [aside, deep, art, k] of seaside) {
+			const x = p.x + aside * u * spread * 0.8;
+			if (x < -60 * u || x > w + 60 * u) continue;
+			stand(x, edge(x) + deep * u, k * u);
+			art(ctx, k * u * dpr);
+		}
+		page();
+	};
 	const hillAt = (i, at, lines) => {
 		const hill = hills[i];
 		const { p, y, line } = lines[i];
@@ -432,7 +553,7 @@ export function landRoad(
 		for (const [x, v] of line) ctx.lineTo(x, v);
 		ctx.stroke();
 		// The fields, with rows that run up the slope.
-		if (i && p.s > 0.26)
+		if (!hill.last && p.s > 0.26)
 			for (const f of hill.fields) {
 				const [nearby] = on((f.a + f.b) / 2, f.deep);
 				if (nearby < -260 * u || nearby > w + 260 * u) continue;
@@ -464,7 +585,7 @@ export function landRoad(
 		const cut = clamp(now, from, Math.max(from, hill.place));
 		pave(cut, hill.place, at, p.s, false);
 		pave(from, cut, at, p.s, true);
-		if (!i && p.s > 0.3)
+		if (hill.last && p.s > 0.3)
 			// Black and white blocks where the race ends.
 			for (let n = 0; n < 16; n++) {
 				const row = n >> 3;
@@ -556,7 +677,7 @@ export function landRoad(
 			if (thing.draw) thing.draw(ctx, k * dpr);
 			else wood(thing.v, k, p.s);
 		});
-		if (!i) {
+		if (hill.last) {
 			const k = u * (0.16 + 1.12 * p.s);
 			ctx.globalAlpha = 1;
 			stand(p.x, p.y + 2, k);
@@ -589,15 +710,17 @@ export function landRoad(
 		ctx.drawImage(sky, -WIDER, 0, sky.width / dpr, sky.height / dpr);
 		const lift = (1 - (at - 1) / (goal - 1)) * 54;
 		ctx.drawImage(far, -WIDER - Math.sin(at * 0.75) * 16, lift, far.width / dpr, far.height / dpr);
-		const lines = hills.map((hill, i) => {
+		const lines = hills.map((hill) => {
 			const p = spot(hill.place, at);
-			const y = topOf(hill, i, p);
+			const y = topOf(hill, p);
 			const line = [];
 			for (let x = -OUT; x < w + OUT + 22; x += 22) line.push([x, y(x)]);
 			return { p, y, line, low: Math.min(h + OUT, Math.max(...line.map((q) => q[1])) + 4) };
 		});
-		hills.forEach((_, i) => {
-			if (i === 0 || lines[i].p.y < h + 60) hillAt(i, at, lines);
+		hills.forEach((hill, i) => {
+			if (hill.behind && at < goal - 2.6) return;
+			if (hill.beach) beachAt(i, at, lines);
+			else if (hill.last || lines[i].p.y < h + 60) hillAt(i, at, lines);
 		});
 		page();
 		ctx.globalAlpha = 1;
