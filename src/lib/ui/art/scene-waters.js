@@ -1061,6 +1061,7 @@ const waterPlaces = {
 
 /** Everything other drawings take from here. */
 export const SHORES = {
+	web,
 	LAKES,
 	sail,
 	tower,
@@ -1073,6 +1074,7 @@ export const SHORES = {
 	headland,
 	meadowBank,
 	willow,
+	boathouse,
 	pool,
 	lake,
 	rowing,

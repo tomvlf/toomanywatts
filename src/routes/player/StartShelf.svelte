@@ -5,8 +5,8 @@
 	import { onMount } from 'svelte';
 	import { showUsedSports, shownSports } from '$lib/composition';
 	import { sportName } from '$lib/shared-kernel/sports';
-	import { waterDrawing, type WaterDrawings } from '$lib/ui/art/water-load';
-	import type { TrainWorld } from '$lib/ui/art/train.js';
+	import type { Person } from '$lib/ui/art/figure-files';
+	import { shelfPose, shelfWorld } from '$lib/ui/art/shelf-worlds';
 	import { messages } from '$lib/contexts/riding/ui/messages';
 	import RecordDisc from '$lib/contexts/riding/ui/record/RecordDisc.svelte';
 	import Icon from '$lib/contexts/riding/ui/record/Icon.svelte';
@@ -24,7 +24,7 @@
 	 * (docs/prototypes/ride/p07-record.js, px / 16). The root is the size container, so what
 	 * the queries change sits on `.stage` inside it: an element cannot query itself.
 	 * The root also carries the `record` class, so base.css lets it fill the bleed cell.
-	 * Each record's picture is ShelfDisc: the turntable and the arm are TRAIN of src/lib/ui/art.
+	 * Each record's picture is ShelfDisc: a painted turntable with you in a small round world.
 	 */
 	let {
 		records,
@@ -33,6 +33,7 @@
 		sport = $bindable(),
 		showSport,
 		optionsLabel,
+		who = 'man',
 		onplay,
 		onoptions,
 		above
@@ -49,6 +50,8 @@
 		showSport: boolean;
 		/** What is connected: "KICKR Core, Heart rate", "Simulator" or "No sensors". */
 		optionsLabel: string;
+		/** Man or woman, as chosen on the Athlete page. */
+		who?: Person;
 		/** Starts a record. */
 		onplay: (record: ShelfRecord) => void;
 		/** Opens the sensors and options. */
@@ -61,22 +64,8 @@
 	const m = messages();
 	/** The row of records on the page. */
 	let shelf = $state<HTMLDivElement | null>(null);
-	/** The width of the whole shelf; the wide layout starts at 900 px, as in the CSS. */
-	let rootW = $state(0);
-	/** How far the play buttons are scaled down to the drawn ones. */
-	const scale = $derived(rootW >= 900 ? 0.66 : 0.8);
-	/** What the label of a record shows, from what its play button starts. */
-	const worldOf = (kind: ShelfRecord['kind']): TrainWorld | null => {
-		// A row has its own worlds; they are fetched for a rower only.
-		if (sport === 'row')
-			return water?.[kind === 'free' ? 'machine' : kind === 'outside' ? 'river' : 'lake'] ?? null;
-		return kind === 'workout' || kind === 'course' ? 'hills' : kind === 'free' ? 'room' : 'outside';
-	};
-	/** The drawings of the rowing worlds; null until they are read. */
-	let water = $state.raw<WaterDrawings['train'] | null>(null);
-	$effect(() => {
-		if (sport === 'row') void waterDrawing(sport, 'train').then((read) => (water = read));
-	});
+	/** How far the play buttons are scaled down: the world around them needs the room. */
+	const SCALE = 0.67;
 	onMount(() => void showUsedSports());
 	/** A new first record is what is up next: show it, wherever the shelf was scrolled. */
 	const first = $derived(records[0]?.id);
@@ -105,7 +94,7 @@
 	}
 </script>
 
-<div class="record start" bind:clientWidth={rootW}>
+<div class="record start">
 	<div class="stage">
 		<div class="above">{@render above?.()}</div>
 		<div class="head">
@@ -129,13 +118,16 @@
 		</div>
 		<div class={['shelf', { many: records.length > 3 }]} role="list" bind:this={shelf}>
 			{#each records as record (record.id)}
+				{const world = $derived(shelfWorld(sport, record.kind))}
 				<div class="album" role="listitem">
 					<ShelfDisc
 						disc={record.disc}
 						road={record.road ?? false}
-						world={worldOf(record.kind)}
+						{world}
+						pose={shelfPose(sport, world)}
+						{who}
 						name={record.name}
-						{scale}
+						scale={SCALE}
 						disabled={busy || !!record.reason}
 						onplay={() => onplay(record)}
 						onkeydown={move}
@@ -299,7 +291,9 @@
 		position: relative;
 		min-height: 0;
 	}
+	/* The words lie over the shadow of the turntable. */
 	.meta {
+		position: relative;
 		margin: 0;
 		max-width: none;
 	}
@@ -403,12 +397,16 @@
 			font-size: 1.375rem;
 		}
 	}
-	/* The prototype has no heading here: the discs get the height, Ride and Run stand in the corner. */
+	/* The discs get the height: the sports stand beside the sensors, where they cover no record. */
 	@container start (min-width: 900px) and (min-height: 600px) {
-		.head {
-			grid-area: shelf;
-			z-index: 1;
-			place-self: start end;
+		.stage {
+			grid-template:
+				'above above above' auto
+				'shelf shelf shelf' minmax(0, 1fr)
+				'head setup .' auto / 1fr minmax(0, auto) 1fr;
+		}
+		.stage:has(.above > :global(section)) {
+			grid-template-rows: auto minmax(20rem, 1fr) auto;
 		}
 		.head h2 {
 			position: absolute;

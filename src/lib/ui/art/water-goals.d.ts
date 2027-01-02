@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { GoalLook } from './goals.js';
-import type { WaterGoal, WaterSport } from './water-load';
+import type { WaterGoal, WaterSport } from './water-kinds';
 
 /** A goal that brings its own milestones. */
 export type WaterGoalLook = GoalLook &

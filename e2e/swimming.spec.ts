@@ -240,7 +240,7 @@ for (const [name, width, height] of [
 		await page.goto('/coach');
 		const goal = page.getByRole('button', { name: /^3 km swim/ });
 		await expect(goal).toBeVisible();
-		await expect(goal.locator('svg')).toBeVisible();
+		await expect(goal.locator('canvas')).toBeVisible();
 		await page.screenshot({ path: testInfo.outputPath(`swim-goals-${name}.png`) });
 		await goal.click();
 		await page.getByRole('button', { name: /18 March 2027/ }).click();

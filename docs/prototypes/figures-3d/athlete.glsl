@@ -274,5 +274,10 @@ vec4 look(vec2 s) {
 	// What is under the water fades.
 	c *= smoothstep(-15.0, 0.0, hitY) * 0.75 + 0.25 * step(0.0, hitY);
 	#endif
+	#ifdef WET
+	// Seen from above, the water lies over everything below its surface: the deeper, the bluer.
+	float deep = clamp(-hitY / 30.0, 0.0, 1.0);
+	c.rgb = mix(c.rgb, mix(vec3(0.42, 0.84, 0.88), vec3(0.16, 0.62, 0.74), deep) * c.a, smoothstep(0.0, 4.0, -hitY) * (0.42 + 0.4 * deep));
+	#endif
 	return c;
 }

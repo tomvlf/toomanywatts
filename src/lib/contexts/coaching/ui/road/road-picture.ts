@@ -8,7 +8,7 @@ import { figureUrl, type Person } from '$lib/ui/art/figure-files';
 import { MOVING, type MovingFigure } from '$lib/ui/art/moving.js';
 import { PAINT, type Brush } from '$lib/ui/art/paint.js';
 import { paintDrawings, readPicture } from '$lib/ui/art/painter';
-import { isWaterGoal, waterGoalSport } from '$lib/ui/art/water-load';
+import { isWaterGoal, waterGoalSport } from '$lib/ui/art/water-kinds';
 import { POSTERS, type PosterId } from '../posters/poster';
 import { goalPlace, spot, type RoadSeason, type RoadSize } from './road';
 import type { StoneStop } from './stones';

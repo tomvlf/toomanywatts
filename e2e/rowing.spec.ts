@@ -198,7 +198,7 @@ for (const [name, width, height, goalName] of [
 		await page.goto('/coach');
 		const goal = page.getByRole('button', { name: goalName });
 		await expect(goal).toBeVisible();
-		await expect(goal.locator('svg')).toBeVisible();
+		await expect(goal.locator('canvas')).toBeVisible();
 		await goal.scrollIntoViewIfNeeded();
 		await page.screenshot({ path: testInfo.outputPath(`row-goals-${name}.png`) });
 		await goal.click();
