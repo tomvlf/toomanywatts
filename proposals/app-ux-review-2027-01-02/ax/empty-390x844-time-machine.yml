@@ -1,0 +1,33 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Main":
+  - list:
+    - listitem:
+      - link "Home":
+        - /url: /
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - button "Train"
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+- navigation "Athlete pages":
+  - list:
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+    - listitem:
+      - link "Time machine":
+        - /url: /time-machine
+  - link "Settings":
+    - /url: /settings
+- main:
+  - heading "Time machine" [level=1]
+  - paragraph: Ride for a month, then meet yourself here
+  - link "Activities":
+    - /url: /activities

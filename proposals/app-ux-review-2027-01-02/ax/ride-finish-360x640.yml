@@ -1,0 +1,15 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- main:
+  - heading "Ride cockpit" [level=1]
+  - region "Your ride":
+    - heading "Free ride" [level=1]
+    - paragraph: 100 W average
+    - term: Time
+    - definition: 0:02
+    - term: Distance
+    - definition: "--"
+    - term: Load
+    - definition: "--"
+  - button "Save ride"
+  - button "Discard"
