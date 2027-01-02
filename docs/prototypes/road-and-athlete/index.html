@@ -4781,12 +4781,11 @@ function landRoad(canvas, { goalId, size, spot, goal, weeks, current, now, wide,
 	const u = wide ? 1.3 : 1;
 	/** Pixels per centimetre of the one on the road. */
 	const body = .62 * u;
-	/** How wide the road is, next to the one in road.js; two can pass each other on it. */
+	/** How wide the road is, next to the one in road.js. */
 	const lane = look.trail ? 1.7 : 2.15;
 	const half = 10.5 * u * lane;
 	const person = people[sport === "run" ? "runner" : "cyclist"];
 	const { strokes } = FIGURES[sport === "run" ? "runner" : "cyclist"];
-	const other = who === "man" ? "woman" : "man";
 	const most = Math.max(1, ...weeks);
 	const make = (art, box, k = 1.25, color) => sprite(art, box, k * u * dpr, color);
 	/** The colors of the woods from far to near; between two of them the drawings fade over. */
@@ -4996,10 +4995,6 @@ function landRoad(canvas, { goalId, size, spot, goal, weeks, current, now, wide,
 			]);
 		}).flat();
 	});
-	/** Others on the road, a little slower than you: you pass them halfway between two weeks. */
-	const others = [];
-	for (let meet = now + 1.5; meet < goal - .6; meet += 4) others.push(meet);
-	for (let meet = now - 2.5; meet > 1; meet -= 4) others.push(meet);
 	const WIDER = 40;
 	const layer = (high, art) => {
 		const c = document.createElement("canvas");
@@ -5118,20 +5113,9 @@ function landRoad(canvas, { goalId, size, spot, goal, weeks, current, now, wide,
 			p + .07
 		], at, .045, colors.line);
 	};
-	/** Where you ride on the road: on the right, and on the left while you pass somebody. */
-	const side = (at) => others.reduce((v, meet) => v - 1.02 * (1 - ease(.14, .4, Math.abs(at - meet))), .5);
+	/** You ride on the right of the road, this share of its half from the middle. */
+	const SIDE = .5;
 	const turn = (at) => Math.cos(at * .75) * 4.5 * Math.PI / 180;
-	/** Somebody else on the road. */
-	const passer = (meet, n, at, y, p) => {
-		const place = meet + .1 * (at - meet);
-		const q = spot(place, at);
-		if (q.y > h + 190 * body * q.s) return;
-		const x = q.x + half * q.s * .52;
-		stand(x, q.y + (y(x) - p.y), body * q.s);
-		ctx.globalAlpha = ease(goal - .3, goal - .7, place);
-		ctx.rotate(turn(place) * .6);
-		person[n % 2 ? who : other](ctx, at * strokes * .94 + n * .37, body * q.s * dpr);
-	};
 	const hillAt = (i, at, lines) => {
 		const hill = hills[i];
 		const { p, y, line } = lines[i];
@@ -5304,10 +5288,6 @@ function landRoad(canvas, { goalId, size, spot, goal, weeks, current, now, wide,
 			stand(p.x, p.y + 2, k);
 			finish(ctx, k * dpr);
 		}
-		others.forEach((meet, n) => {
-			const place = meet + .1 * (at - meet);
-			if (place <= hill.place && place > (next ?? -9) && Math.abs(place - at) > .02) passer(meet, n, at, y, p);
-		});
 		page();
 		ctx.globalAlpha = 1;
 	};
@@ -5364,7 +5344,7 @@ function landRoad(canvas, { goalId, size, spot, goal, weeks, current, now, wide,
 		ctx.fillRect(0, 0, w, h);
 		weekStones(at, true);
 		const p = spot(at, at);
-		stand(p.x + side(at) * half, me, body);
+		stand(p.x + SIDE * half, me, body);
 		ctx.globalAlpha = 1;
 		ctx.rotate(turn(at));
 		person[who](ctx, at * strokes, body * dpr);

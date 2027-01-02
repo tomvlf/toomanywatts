@@ -102,12 +102,11 @@ export function landRoad(
 	const u = wide ? 1.3 : 1;
 	/** Pixels per centimetre of the one on the road. */
 	const body = 0.62 * u;
-	/** How wide the road is, next to the one in road.js; two can pass each other on it. */
+	/** How wide the road is, next to the one in road.js. */
 	const lane = look.trail ? 1.7 : 2.15;
 	const half = 10.5 * u * lane;
 	const person = people[sport === 'run' ? 'runner' : 'cyclist'];
 	const { strokes } = FIGURES[sport === 'run' ? 'runner' : 'cyclist'];
-	const other = who === 'man' ? 'woman' : 'man';
 	const most = Math.max(1, ...weeks);
 
 	/* ---- what stands on the hills ---- */
@@ -261,10 +260,6 @@ export function landRoad(
 			]);
 		}).flat();
 	});
-	/** Others on the road, a little slower than you: you pass them halfway between two weeks. */
-	const others = [];
-	for (let meet = now + 1.5; meet < goal - 0.6; meet += 4) others.push(meet);
-	for (let meet = now - 2.5; meet > 1; meet -= 4) others.push(meet);
 
 	/* ---- the sky, made once ---- */
 	const WIDER = 40;
@@ -384,21 +379,9 @@ export function landRoad(
 		for (let p = Math.ceil(from / 0.16) * 0.16; p + 0.07 < to; p += 0.16)
 			strip([p, p + 0.035, p + 0.07], at, 0.045, colors.line);
 	};
-	/** Where you ride on the road: on the right, and on the left while you pass somebody. */
-	const side = (at) =>
-		others.reduce((v, meet) => v - 1.02 * (1 - ease(0.14, 0.4, Math.abs(at - meet))), 0.5);
+	/** You ride on the right of the road, this share of its half from the middle. */
+	const SIDE = 0.5;
 	const turn = (at) => (Math.cos(at * 0.75) * 4.5 * Math.PI) / 180;
-	/** Somebody else on the road. */
-	const passer = (meet, n, at, y, p) => {
-		const place = meet + 0.1 * (at - meet);
-		const q = spot(place, at);
-		if (q.y > h + 190 * body * q.s) return;
-		const x = q.x + half * q.s * 0.52;
-		stand(x, q.y + (y(x) - p.y), body * q.s);
-		ctx.globalAlpha = ease(goal - 0.3, goal - 0.7, place);
-		ctx.rotate(turn(place) * 0.6);
-		person[n % 2 ? who : other](ctx, at * strokes * 0.94 + n * 0.37, body * q.s * dpr);
-	};
 	const hillAt = (i, at, lines) => {
 		const hill = hills[i];
 		const { p, y, line } = lines[i];
@@ -579,11 +562,6 @@ export function landRoad(
 			stand(p.x, p.y + 2, k);
 			finish(ctx, k * dpr);
 		}
-		others.forEach((meet, n) => {
-			const place = meet + 0.1 * (at - meet);
-			if (place <= hill.place && place > (next ?? -9) && Math.abs(place - at) > 0.02)
-				passer(meet, n, at, y, p);
-		});
 		page();
 		ctx.globalAlpha = 1;
 	};
@@ -627,7 +605,7 @@ export function landRoad(
 		ctx.fillRect(0, 0, w, h);
 		weekStones(at, true);
 		const p = spot(at, at);
-		stand(p.x + side(at) * half, me, body);
+		stand(p.x + SIDE * half, me, body);
 		ctx.globalAlpha = 1;
 		ctx.rotate(turn(at));
 		person[who](ctx, at * strokes, body * dpr);
