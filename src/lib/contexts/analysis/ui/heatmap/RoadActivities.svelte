@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { resolve } from '$app/paths';
 	import { formatDate, formatKm } from '$lib/shared-kernel/format';
 	import { SPORTS, sportName } from '$lib/shared-kernel/sports';
@@ -38,7 +39,7 @@
 {#if !found}
 	<p role="status">{m.looking}</p>
 {:else if !found.ok}
-	<p role="alert">{found.error}</p>
+	<p role="alert">{phrase(found.error)}</p>
 {:else if !found.value.length}
 	<p role="status">{m.no_activities_here}</p>
 {:else}

@@ -73,7 +73,7 @@
 				<tbody>
 					{#each rows as band (band.id)}
 						<tr>
-							<th scope="row">{band.zone} {band.name}</th>
+							<th scope="row">{band.zone} {m.band_names[band.name] ?? band.name}</th>
 							<td class="range">{bandRange(band, ftp)}</td>
 							<td>{formatClock(band.minutes * 60)}</td>
 							<td class="share">

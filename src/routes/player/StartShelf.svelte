@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
 	import { showUsedSports, shownSports } from '$lib/composition';
@@ -143,7 +144,7 @@
 						<b title={record.name}>{record.name}</b>
 						<span>{record.line}</span>
 					</p>
-					{#if record.reason}<p class="reason" role="alert">{record.reason}</p>{/if}
+					{#if record.reason}<p class="reason" role="alert">{phrase(record.reason)}</p>{/if}
 				</div>
 			{:else}
 				{#if loading}

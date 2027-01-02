@@ -5,6 +5,7 @@ Estimates the threshold heart rate from earlier activities. Nothing is saved unt
 chooses it.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDate } from '$lib/shared-kernel/format';
 	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { SportId } from '$lib/shared-kernel/sports';
@@ -97,7 +98,7 @@ chooses it.
 					{m.save_hr(item.hr)}
 				</button>
 			{:else}
-				<p role="status">{estimates.atFtp.error}</p>
+				<p role="status">{phrase(estimates.atFtp.error)}</p>
 			{/if}
 		{/if}
 
@@ -112,7 +113,7 @@ chooses it.
 					{m.save_hr(item.hr)}
 				</button>
 			{:else}
-				<p role="status">{estimates.atPace.error}</p>
+				<p role="status">{phrase(estimates.atPace.error)}</p>
 			{/if}
 		{/if}
 
@@ -130,7 +131,7 @@ chooses it.
 				{m.save_hr(item.hr)}
 			</button>
 		{:else}
-			<p role="status">{estimates.bestTwenty.error}</p>
+			<p role="status">{phrase(estimates.bestTwenty.error)}</p>
 		{/if}
 		<div class="row-actions">
 			<button type="button" class="secondary" disabled={busy} onclick={() => (estimates = null)}>
@@ -138,7 +139,7 @@ chooses it.
 			</button>
 		</div>
 	{/if}
-	{#if errorMessage}<p class="feedback" role="alert">{errorMessage}</p>{/if}
+	{#if errorMessage}<p class="feedback" role="alert">{phrase(errorMessage)}</p>{/if}
 	{#if successMessage}<p class="feedback" role="status" aria-live="polite">{successMessage}</p>{/if}
 </div>
 

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDate, formatDateTime } from '$lib/shared-kernel/format';
 	import { reserveFits } from '$lib/shared-kernel/load-math';
 	import { formatPace } from '$lib/shared-kernel/units';
@@ -52,7 +53,7 @@
 
 <div class="notes">
 	{#if detail.notesError}
-		<p role="alert">{detail.notesError}</p>
+		<p role="alert">{phrase(detail.notesError)}</p>
 	{:else if notes}
 		{#if notes.analysis}
 			<p>

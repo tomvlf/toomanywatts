@@ -72,6 +72,10 @@ export const nl: Messages = {
 	},
 
 	library_title: 'Bibliotheek',
+	search_examples: {
+		ride: ['1 uur makkelijk', '3x12', '30/30', '45 min vo2', 'over-unders'],
+		run: ['makkelijk', 'lange loop', 'intervallen', 'onder 40 min']
+	},
 	search: 'Zoeken',
 	yours: 'Jouw',
 	create_workout: 'Training maken',

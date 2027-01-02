@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { onDestroy, onMount } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { closeSheetOnBack } from '$lib/ui/back';
@@ -338,14 +339,14 @@
 				{#if shelfLoading}
 					<p role="status">{link ? m.checking_session : m.loading_rides}</p>
 				{/if}
-				{#if session.error}<p class="error" role="alert">{session.error}</p>
-					{#if gpsHelp(session.error)}<p>{gpsHelp(session.error)}</p>{/if}{/if}
+				{#if session.error}<p class="error" role="alert">{phrase(session.error)}</p>
+					{#if gpsHelp(session.error)}<p>{phrase(gpsHelp(session.error) ?? '')}</p>{/if}{/if}
 				{#if planError}
 					<p class="error" role="alert">
-						{planError} <a href={resolve('/coach')}>{shellMessages().pages.coach}</a>
+						{phrase(planError)} <a href={resolve('/coach')}>{shellMessages().pages.coach}</a>
 					</p>
 				{/if}
-				{#each shelf?.notices ?? [] as notice (notice)}<p class="notice">{notice}</p>{/each}
+				{#each shelf?.notices ?? [] as notice (notice)}<p class="notice">{phrase(notice)}</p>{/each}
 			{/snippet}
 		</StartShelf>
 	{:else if session.review}
@@ -403,7 +404,7 @@
 			<button type="button" class="map-close" onclick={() => (mapOpen = false)}>{m.close}</button>
 		</dialog>
 	{/if}
-{:else}<p role="alert">{selected.error}</p>{/if}
+{:else}<p role="alert">{phrase(selected.error)}</p>{/if}
 
 <style>
 	.visually-hidden {

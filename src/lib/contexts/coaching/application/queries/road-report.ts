@@ -4,6 +4,7 @@
  */
 
 import type { AppliedRule, AuditEntry, Plan, PlanAdaptedAuditEntry } from '../../domain/model';
+import { coachWords } from '../words';
 
 /**
  * The guardrails as a road report: every check the adaptation evaluates, with its state from
@@ -38,8 +39,6 @@ export type RoadReport = Readonly<{
 export const ROAD_CHECKS: readonly Readonly<{
 	/** The unique name of the check. */
 	id: string;
-	/** Its name on screen. */
-	name: string;
 	/** The rules that mean it went off. */
 	fired: readonly string[];
 	/** The rules that mean there was too little to check it. */
@@ -47,68 +46,58 @@ export const ROAD_CHECKS: readonly Readonly<{
 }>[] = [
 	{
 		id: 'yesterday',
-		name: 'Yesterday’s load',
 		fired: ['guardrail-yesterday-hard'],
 		unavailable: ['guardrail-yesterday-hard-unavailable']
 	},
 	{
 		id: 'today',
-		name: 'Today’s load',
 		fired: ['guardrail-today-hard'],
 		unavailable: ['guardrail-today-hard-unavailable']
 	},
 	{
 		id: 'high-zone',
-		name: 'High-zone time, 48 h',
 		fired: ['guardrail-high-zone-time'],
 		unavailable: ['guardrail-high-zone-time-unavailable']
 	},
 	{
 		id: 'polarization',
-		name: 'Polarization, 7 days',
 		fired: ['guardrail-polarization-breach'],
 		unavailable: ['guardrail-polarization-unavailable']
 	},
 	{
 		id: 'spike',
-		name: 'Weekly load spike',
 		fired: ['guardrail-weekly-load-spike'],
 		unavailable: ['guardrail-weekly-load-spike-unavailable']
 	},
 	{
 		id: 'monotony',
-		name: 'Monotony, 14 days',
 		fired: ['guardrail-training-monotony'],
 		unavailable: ['guardrail-training-monotony-unavailable']
 	},
 	{
 		id: 'soreness',
-		name: 'Soreness',
 		fired: ['guardrail-soreness'],
 		unavailable: ['guardrail-soreness-unavailable']
 	},
 	{
 		id: 'hooper',
-		name: 'Wellness score',
 		fired: ['guardrail-hooper-load'],
 		unavailable: ['guardrail-hooper-unavailable']
 	},
 	{
 		id: 'hrv',
-		name: 'HRV, 7 days',
 		fired: ['guardrail-hrv-below-baseline'],
 		unavailable: ['guardrail-hrv-unavailable']
 	},
 	{
 		id: 'session-rpe',
-		name: 'Session effort, 3 days',
 		fired: ['guardrail-high-session-rpe'],
 		unavailable: ['guardrail-session-rpe-unavailable']
 	}
 ];
 
 /** The figure shown beside the checks, with one saved rule per sport. */
-const STRAIN = { id: 'strain', name: 'Strain, 14 days', rule: 'training-strain' } as const;
+const STRAIN = { id: 'strain', rule: 'training-strain' } as const;
 
 /** These writes also save adaptation entries, without running guardrails. */
 const NOT_A_GUARDRAIL_RUN = new Set([
@@ -142,6 +131,7 @@ export function roadReport(
 			null
 		);
 	if (!run) return { checkedAt: null, checks: [] };
+	const names = coachWords().checks;
 	/** The first applied rule with one of these ids. */
 	const find = (rules: readonly AppliedRule[], ids: readonly string[]) =>
 		rules.find((rule) => ids.includes(rule.id)) ?? null;
@@ -150,7 +140,7 @@ export function roadReport(
 		? [
 				{
 					id: STRAIN.id,
-					name: STRAIN.name,
+					name: names[STRAIN.id]!,
 					state: 'info',
 					rule: { id: STRAIN.rule, explanation: strain.map((r) => r.explanation).join(' ') }
 				}
@@ -160,11 +150,11 @@ export function roadReport(
 		({ id }) => id !== 'polarization' || plan.polarizationTargets
 	).map((check): RoadCheck => {
 		const fired = find(run.appliedRules, check.fired);
-		if (fired) return { id: check.id, name: check.name, state: 'fired', rule: fired };
+		if (fired) return { id: check.id, name: names[check.id]!, state: 'fired', rule: fired };
 		const unavailable = find(run.unavailableRules, check.unavailable);
 		if (unavailable)
-			return { id: check.id, name: check.name, state: 'unavailable', rule: unavailable };
-		return { id: check.id, name: check.name, state: 'clear', rule: null };
+			return { id: check.id, name: names[check.id]!, state: 'unavailable', rule: unavailable };
+		return { id: check.id, name: names[check.id]!, state: 'clear', rule: null };
 	});
 	return { checkedAt: run.at, checks: [...checks, ...figures] };
 }

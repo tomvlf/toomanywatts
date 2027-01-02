@@ -4,6 +4,7 @@
 The Backups panel of Settings.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { settled } from '$lib/shared-kernel/types';
 	import { restoreToken } from '../application/dto';
 	import type { ExportBackup } from '../application/use-cases/ExportBackup';
@@ -93,7 +94,7 @@ The Backups panel of Settings.
 		<button type="submit" disabled={busy}>{m.choose_file}</button>
 	</form>
 	<p role="status">{status}</p>
-	{#if error}<p role="alert">{error}</p>{/if}
+	{#if error}<p role="alert">{phrase(error)}</p>{/if}
 	<h3>{m.switching_heading}</h3>
 	<p>{m.switching_body}</p>
 </section>

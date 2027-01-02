@@ -5,6 +5,7 @@ Shows activities that are stored more than once, each group together, and remove
 athlete picks after a second tap.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDate, formatTime, hours } from '$lib/shared-kernel/format';
 	import type { ID, Result } from '$lib/shared-kernel/types';
 	import type { DoubleActivity } from '../application/dto';
@@ -60,7 +61,7 @@ athlete picks after a second tap.
 {#if !groups}
 	<p role="status">--</p>
 {:else if !groups.ok}
-	<p role="alert">{groups.error}</p>
+	<p role="alert">{phrase(groups.error)}</p>
 {:else if !groups.value.length}
 	<p role="status">{m.no_doubles}</p>
 {:else}
@@ -111,7 +112,7 @@ athlete picks after a second tap.
 		</section>
 	{/each}
 {/if}
-<p role="alert">{error}</p>
+<p role="alert">{phrase(error)}</p>
 
 <style>
 	h3,

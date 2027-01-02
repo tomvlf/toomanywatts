@@ -4,6 +4,7 @@
 The field with which the athlete adds a route from a file.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import type { Snippet } from 'svelte';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { messages } from './messages';
@@ -59,7 +60,7 @@ The field with which the athlete adds a route from a file.
 			if (result.ok) {
 				stored = result.value;
 				onimported?.(result.value);
-			} else error = m.import_failed(sentence(result.error));
+			} else error = m.import_failed(sentence(phrase(result.error)));
 		} catch (cause) {
 			error = m.read_failed(String(cause));
 		} finally {
@@ -83,7 +84,7 @@ The field with which the athlete adds a route from a file.
 	{#if stored}<p role="status" class={{ 'visually-hidden': !!face }}>
 			{m.saved_route(stored.name)}
 		</p>{/if}
-	{#if error}<p role="alert">{error}</p>{/if}
+	{#if error}<p role="alert">{phrase(error)}</p>{/if}
 </div>
 
 <style>

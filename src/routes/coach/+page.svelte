@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -558,16 +559,16 @@
 {#if status === 'loading'}
 	<p role="status" aria-live="polite">{m.loading}</p>
 {:else if status === 'error'}
-	<p role="alert">{errorMessage}</p>
+	<p role="alert">{phrase(errorMessage)}</p>
 {:else if status === 'empty'}
 	<section class="empty" aria-labelledby="empty-heading">
 		<h2 id="empty-heading" class="visually-hidden">{m.new_plan}</h2>
 		{#if resetMessage}<p role="status">{resetMessage}</p>{/if}
 		{#if historyError}
-			<p role="alert">{historyError}</p>
+			<p role="alert">{phrase(historyError)}</p>
 		{/if}
 		{#if suggestionError}
-			<p role="alert">{suggestionError}</p>
+			<p role="alert">{phrase(suggestionError)}</p>
 		{/if}
 		{#if suggestedDays && goalTemplates.length}
 			<PlanSetup
@@ -645,7 +646,7 @@
 					onsaved={() => (coachSheet = null)}
 				/>
 			{:else}
-				<p role="alert">{inputsError || m.loading}</p>
+				<p role="alert">{phrase(inputsError || m.loading)}</p>
 			{/if}
 		</Sheet>
 	{:else if coachSheet === 'why'}
@@ -666,7 +667,7 @@
 			}}
 		>
 			{#if signals.formError}
-				<p role="alert">{signals.formError}</p>
+				<p role="alert">{phrase(signals.formError)}</p>
 			{:else if signals.form}
 				<FormFacts form={signals.form} />
 			{/if}
@@ -733,7 +734,7 @@
 			</Sheet>
 		{:else if planSheet === 'heart'}
 			<Sheet title={m.heart_rate} open={true} onclose={() => (planSheet = null)}>
-				{#if signals.heartError}<p role="alert">{signals.heartError}</p>{/if}
+				{#if signals.heartError}<p role="alert">{phrase(signals.heartError)}</p>{/if}
 				{#if !signals.heartError || signals.aerobic.length || signals.moved.length}
 					<AthleteSignals
 						aerobic={signals.aerobic}
@@ -751,7 +752,7 @@
 						save={saveCoverage}
 					/>
 				{:else}
-					<p role="alert">{inputsError || m.loading}</p>
+					<p role="alert">{phrase(inputsError || m.loading)}</p>
 				{/if}
 			</Sheet>
 		{:else if planSheet === 'missed' && overview}
@@ -770,7 +771,7 @@
 		{/if}
 	{/if}
 {:else if overview && dayError}
-	<p role="alert">{dayError}</p>
+	<p role="alert">{phrase(dayError)}</p>
 {:else if overview}
 	<p role="status">{m.loading}</p>
 {/if}

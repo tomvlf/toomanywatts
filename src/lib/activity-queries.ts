@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /** What the activity page reads about a saved ride: its course, its workout and earlier rides of it. */
+import { libraryName } from './shared-kernel/library-name';
 import { application } from './composition';
 import { err, ok, type Result } from './shared-kernel/types';
 import { type WorkoutRecord } from './contexts/riding/application/use-cases/RunWorkout';
@@ -46,7 +47,7 @@ export async function readRideWorkout(recordingId: string): Promise<Result<RideW
 		application().then((app) => app.get(record.workoutId)),
 		loadWorkoutPlan(record.workoutId, record.ftp)
 	]);
-	const name = described.ok ? described.value.name : null;
+	const name = described.ok ? libraryName(described.value.id, described.value.name) : null;
 	const problem = !plan.ok ? plan.error : !described.ok ? described.error : null;
 	return ok({ record, name, steps: plan.ok ? plan.value.steps : null, problem });
 }

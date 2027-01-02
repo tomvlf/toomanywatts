@@ -4,6 +4,7 @@
 Shows how many activities still have to be calculated, and lets the reader try failed ones again.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { onMount } from 'svelte';
 	import { bus } from '$lib/composition';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -76,7 +77,7 @@ Shows how many activities still have to be calculated, and lets the reader try f
 <section aria-labelledby="analysis-heading">
 	<h2 id="analysis-heading">{m.analysis}</h2>
 	{#if loadError}
-		<p role="alert">{loadError}</p>
+		<p role="alert">{phrase(loadError)}</p>
 	{:else if current === null}
 		<p role="status">{m.loading}</p>
 	{:else}
@@ -106,7 +107,7 @@ Shows how many activities still have to be calculated, and lets the reader try f
 			<button type="button" disabled={retrying} onclick={tryAgain}>
 				{retrying ? m.restarting : m.retry}
 			</button>
-			{#if retryError}<p role="alert">{retryError}</p>{/if}
+			{#if retryError}<p role="alert">{phrase(retryError)}</p>{/if}
 		{/if}
 	{/if}
 </section>

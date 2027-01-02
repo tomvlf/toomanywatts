@@ -4,9 +4,10 @@
  */
 
 import { formatDate, hours } from '$lib/shared-kernel/format';
+import { capital, sessionWords } from '$lib/shared-kernel/session-name';
 import type { SportId } from '$lib/shared-kernel/sports';
 import type { SessionKind } from '../../domain/services/session-kind';
-import { kindLabel } from './coach-road';
+import { coachWords } from '../words';
 import { shiftDay, type PlanCalendarDay, type PlanCalendarWeek } from './plan-calendar';
 import type { RevisedSession } from './revision-preview';
 
@@ -97,7 +98,7 @@ const dayWord = (date: string, today: string) =>
 	formatDate(date, date <= shiftDay(today, 6) ? 'weekday' : 'weekdayDay');
 
 /** The text with a small first letter. */
-const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 /**
  * What a revision does, in our own words and from our own data: the advisor's sentence is only
@@ -108,18 +109,22 @@ export function changeWords(
 	today: string,
 	sportLabel: (sport: SportId) => string
 ): string {
-	const words = sessions.map(({ from, to }) => {
-		const old = kindLabel(from.session.kind, from.session.sport, sportLabel);
-		if (to.session.skipped) return `No ${small(old)} on ${dayWord(from.date, today)}`;
-		const other = to.session.workoutId !== from.session.workoutId;
+	const words = coachWords();
+	const texts = sessions.map(({ from, to }) => {
+		/** A session by its kind, as it stands inside a sentence. */
+		const named = ({ kind, sport }: RevisedSession['from']['session']) =>
+			sessionWords(kind, sport, sportLabel(sport));
+		const old = named(from.session);
+		if (to.session.skipped) return words.change_none(old, dayWord(from.date, today));
+		const on = dayWord(to.date, today);
 		// The same workout keeps its name, also where a new week would call it long.
-		const name = other ? kindLabel(to.session.kind, to.session.sport, sportLabel) : old;
-		const day = from.date === to.date ? '' : ` on ${dayWord(to.date, today)}`;
-		if (!other) return `${name}${day}`;
+		if (to.session.workoutId === from.session.workoutId)
+			return words.change_moved(old, from.date === to.date ? null : on);
+		const name = named(to.session);
 		const time = hours(to.session.minutes);
 		return name === old
-			? `Another ${small(name)} of ${time}${day || ` on ${dayWord(to.date, today)}`}`
-			: `${name} of ${time} instead of ${small(old)}${day || ` on ${dayWord(to.date, today)}`}`;
+			? words.change_other(name, time, on)
+			: words.change_instead(name, time, old, on);
 	});
-	return words.map((text, index) => (index ? small(text) : text)).join(', ');
+	return texts.map((text, index) => (index ? lower(text) : capital(text))).join(', ');
 }

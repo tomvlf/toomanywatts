@@ -5,7 +5,13 @@
 
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { isActivityKind, kindLabel, type ActivityKind } from '$lib/shared-kernel/activity-kind';
-import { SPORTS, getSport, sportId, type SportRegistry } from '$lib/shared-kernel/sports';
+import {
+	SPORTS,
+	getSport,
+	sportId,
+	sportName,
+	type SportRegistry
+} from '$lib/shared-kernel/sports';
 import { trainedMinutes } from '../../domain/activity-summary';
 import type { RecordingRepository, ThresholdHistoryRepository } from '../../domain/ports';
 import { weighedEntries, type ThresholdEntry } from '../../domain/thresholds';
@@ -158,7 +164,7 @@ export const readActivityCalendar =
 				const sport = sportId(record.sport);
 				const known = getSport(sport, registry);
 				const summary = record.summary ?? null;
-				const sportLabel = known.ok ? known.value.label : sport;
+				const sportLabel = sportName(sport, known.ok ? known.value.label : sport);
 				const kind = isActivityKind(record.kind) ? record.kind : null;
 				const best = record.bestFiveSecondWatts;
 				const recordedAt = record.recordedAt ?? null;

@@ -5,6 +5,7 @@ The frame around every page: the navigation, messages about updates and being of
 Back does.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { onMount } from 'svelte';
 	import { afterNavigate, beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -185,7 +186,7 @@ Back does.
 
 {#snippet shellNotices()}
 	<ConnectionStatus />
-	{#if error}<p role="alert">{m.offline_unavailable(error)}</p>{/if}
+	{#if error}<p role="alert">{phrase(m.offline_unavailable(error))}</p>{/if}
 	<!-- Kept until after the ride: the cockpit shows only the ride (DESIGN.md rule 4). -->
 	{#if !page.url.pathname.startsWith('/player')}
 		<BackgroundFailures messages={failures} ondismiss={() => (failures = [])} />

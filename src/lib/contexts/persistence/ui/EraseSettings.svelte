@@ -4,6 +4,7 @@
 The panel of Settings that erases everything.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { settled } from '$lib/shared-kernel/types';
 	import { eraseToken } from '../application/dto';
 	import type { EraseAllData } from '../application/use-cases/EraseAllData';
@@ -56,7 +57,7 @@ The panel of Settings that erases everything.
 		<button type="submit" disabled={busy}>{m.erase}</button>
 	</form>
 	<p role="status">{status}</p>
-	{#if error}<p role="alert">{error}</p>{/if}
+	{#if error}<p role="alert">{phrase(error)}</p>{/if}
 </section>
 
 <style>

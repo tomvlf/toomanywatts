@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { ColorSchemeChoice, ColorSchemeDto } from '../application/dto';
 	import { applyColorScheme } from './color-scheme-dom';
@@ -78,7 +79,7 @@
 		{/each}
 	</fieldset>
 	<p role="status">{m.color_scheme_status(colorSchemeName(choice))}</p>
-	<p role="alert">{error}</p>
+	<p role="alert">{phrase(error)}</p>
 </section>
 
 <style>

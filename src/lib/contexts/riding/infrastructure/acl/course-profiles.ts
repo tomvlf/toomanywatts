@@ -4,6 +4,7 @@
  */
 
 import { formatDate } from '$lib/shared-kernel/format';
+import { getLocale, type Locale } from '$lib/shared-kernel/locale';
 import { ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { RouteProfile } from '$lib/contexts/outdoor/application/dto';
 import type { ActivityRideProfile } from '$lib/contexts/analysis/application/queries/activity-ride-profile';
@@ -23,6 +24,27 @@ export type CourseQueries = Readonly<{
 	activity(id: ID): Promise<Result<ActivityRideProfile>>;
 }>;
 
+/** What a road without a name is called. */
+const UNNAMED: Record<
+	Locale,
+	Readonly<{
+		/** An activity whose day is unknown too. */
+		ride: string;
+		/** An activity, by its day. */
+		ride_on: (date: string) => string;
+		/** A planned route. */
+		route: string;
+	}>
+> = {
+	en: { ride: 'Unnamed ride', ride_on: (date) => `Ride, ${date}`, route: 'Unnamed route' },
+	fr: {
+		ride: 'Sortie sans nom',
+		ride_on: (date) => `Sortie, ${date}`,
+		route: 'Itinéraire sans nom'
+	},
+	nl: { ride: 'Naamloze rit', ride_on: (date) => `Rit, ${date}`, route: 'Naamloze route' }
+};
+
 /** Translate Outdoor's route profile and Analysis' climbs and activities into riding's course. */
 export function courseProfiles(queries: CourseQueries): CourseProfiles {
 	return {
@@ -32,10 +54,11 @@ export function courseProfiles(queries: CourseQueries): CourseProfiles {
 			const read = await queries[kind](id);
 			if (!read.ok) return read;
 			const { name, lengthM, points } = read.value;
+			const words = UNNAMED[getLocale()];
 			// An activity without a name is known by its day.
 			const recordedAt = 'recordedAt' in read.value ? read.value.recordedAt : null;
-			const day = recordedAt === null ? 'Unnamed ride' : `Ride, ${formatDate(recordedAt)}`;
-			const unnamed = kind === 'activity' ? day : 'Unnamed route';
+			const day = recordedAt === null ? words.ride : words.ride_on(formatDate(recordedAt));
+			const unnamed = kind === 'activity' ? day : words.route;
 			const { part, ...road } = source;
 			const whole = { source: road, name: name ?? unnamed, lengthM, points };
 			return part ? coursePart(whole, part) : ok(whole);

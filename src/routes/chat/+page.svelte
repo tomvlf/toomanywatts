@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { ai, application, bus, rideInProgress, ridesSettled } from '$lib/composition';
@@ -112,7 +113,7 @@
 	});
 </script>
 
-{#if failure}<p role="alert">{failure}</p>{/if}
+{#if failure}<p role="alert">{phrase(failure)}</p>{/if}
 {#if ready}
 	<ChatPage
 		{session}

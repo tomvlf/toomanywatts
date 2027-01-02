@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDate } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { HistoryImport, ImportProgress, ImportStatus } from '../application/dto';
@@ -150,18 +151,21 @@
 			{m.loading}
 		{:else if outcome}
 			{counts(outcome)}
-			{#if outcome.complete}· {m.up_to_date}{:else if outcome.stopped?.why !== 'failure'}{outcome
-					.stopped?.message}{/if}
+			{#if outcome.complete}· {m.up_to_date}{:else if outcome.stopped?.why !== 'failure'}{phrase(
+					outcome.stopped?.message ?? ''
+				)}{/if}
 		{/if}
 	</p>
 	<p role="alert">
-		{#if outcome?.stopped?.why === 'failure'}{m.stopped_with(outcome.stopped.message)}{/if}{error}
+		{#if outcome?.stopped?.why === 'failure'}{phrase(
+				m.stopped_with(outcome.stopped.message)
+			)}{/if}{phrase(error)}
 	</p>
 	{#if outcome?.reasons.length}
 		<details>
 			<summary>{m.skipped_count(outcome.reasons.length)}</summary>
 			<ul>
-				{#each outcome.reasons as reason, index (index)}<li>{reason}</li>{/each}
+				{#each outcome.reasons as reason, index (index)}<li>{phrase(reason)}</li>{/each}
 			</ul>
 		</details>
 	{/if}

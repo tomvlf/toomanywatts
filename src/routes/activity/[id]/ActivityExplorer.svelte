@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import type {
 		ActivityStreams,
@@ -172,14 +173,14 @@
 {#if range?.ok}
 	<RangeStats range={range.value} {watts} {strokes} />
 {:else if range}
-	<p role="alert">{m.couldnt_summarize(range.error)}</p>
+	<p role="alert">{phrase(m.couldnt_summarize(range.error))}</p>
 {/if}
 {#if views.size && distribution}
 	{#await distribution}
 		<p role="status">{m.loading}</p>
 	{:then result}
 		{#if !result.ok}
-			<p role="alert">{result.error}</p>
+			<p role="alert">{phrase(result.error)}</p>
 		{:else if !result.value}
 			<p>{m.no_power}</p>
 		{:else}

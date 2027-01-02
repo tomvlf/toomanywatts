@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { messages as words } from './messages';
 
 	/**
@@ -19,7 +20,7 @@
 			<strong>{m.background_failed}</strong>
 		</p>
 		<ul>
-			{#each messages as message (message)}<li>{message}</li>{/each}
+			{#each messages as message (message)}<li>{phrase(message)}</li>{/each}
 		</ul>
 		<button type="button" onclick={ondismiss}>{m.dismiss}</button>
 	</div>

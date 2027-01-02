@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import { resolve } from '$app/paths';
 	import type { Snippet } from 'svelte';
@@ -72,8 +73,8 @@
 		newer: Readonly<{ href: string; label: string }> | null;
 		/** The main numbers under the title. */
 		headline: readonly NamedNumber[];
-		/** "ride", "run": what "Whole ..." means. */
-		activity: string;
+		/** "ride", "run": what "Whole ..." means; null for a sport without a word of its own. */
+		activity: string | null;
 		/** The metres this sport writes its pace over; false when it shows its speed. */
 		pace: PaceOver;
 		/** Null while the samples load and for an activity without any. */
@@ -322,14 +323,14 @@
 			values={readout}
 			onclear={focus.range || focus.mark !== null ? () => focus.clear() : null}
 		/>
-		{#if problem}<p role="alert">{m.couldnt_summarize(problem)}</p>{/if}
+		{#if problem}<p role="alert">{phrase(m.couldnt_summarize(problem))}</p>{/if}
 		<SheetChart
 			{series}
 			{lane}
 			{picks}
 			{focus}
 			height={wide ? 118 : 84}
-			label={m.slide_along(channelName(lane.channel, pace), activity)}
+			label={m.slide_along(channelName(lane.channel, pace), activity ?? m.activity.toLowerCase())}
 			valueText={spoken}
 		/>
 	</div>
@@ -392,7 +393,7 @@
 				axis={false}
 				pad={stagePad}
 				height={wide ? height - 206 : height}
-				label={m.slide_through(channelName(skyline, pace), activity)}
+				label={m.slide_through(channelName(skyline, pace), activity ?? m.activity.toLowerCase())}
 				valueText={spoken}
 			/>
 		{:else if nothing}

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { IntervalsConnection, UploadOutcome, UploadRecord } from '../application/dto';
@@ -89,7 +90,7 @@
 		</button>
 		{#if !online}<p>{m.offline}</p>{/if}
 		<p role="status">{status}</p>
-		<p role="alert">{error}</p>
+		<p role="alert">{phrase(error)}</p>
 	</section>
 {/if}
 

@@ -101,7 +101,8 @@ The map of one climb, with its start and its top.
 		void (async () => {
 			leaflet = await import('leaflet');
 			if (!container.isConnected) return;
-			map = leaflet.map(container, { attributionControl: false, zoomControl: true });
+			map = leaflet.map(container, { attributionControl: false, zoomControl: false });
+			leaflet.control.zoom({ zoomInTitle: m.zoom_in, zoomOutTitle: m.zoom_out }).addTo(map);
 		})();
 		const stopWatching = onColorSchemeChange(() => (scheme += 1));
 		return () => {

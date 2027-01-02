@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import type {
 		AppliedRule,
 		GoalAssessment,
@@ -166,7 +167,7 @@
 
 		{#if notes.length}
 			<ul>
-				{#each notes as note (note.id)}<li>{note.explanation}</li>{/each}
+				{#each notes as note (note.id)}<li>{phrase(note.explanation)}</li>{/each}
 			</ul>
 		{/if}
 

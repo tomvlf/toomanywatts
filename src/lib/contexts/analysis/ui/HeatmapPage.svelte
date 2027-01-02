@@ -26,6 +26,7 @@ the activities that used it.
 </script>
 
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	// The heatmap, "Watch it grow": every road on one map, and a timeline to play or slide
 	// through the months it took. It opens from a small stored overview that a background
 	// refresh keeps current; the plan is proposals/heatmap-watch-it-grow.
@@ -349,7 +350,7 @@ the activities that used it.
 			{#if error}
 				<div class="message" role="alert">
 					<h2>{m.map_cant_be_read}</h2>
-					<p>{error}</p>
+					<p>{phrase(error)}</p>
 					<button type="button" class="action" onclick={() => load(sport)}>{m.try_again}</button>
 				</div>
 			{:else if preparing && !shown}
@@ -410,10 +411,10 @@ the activities that used it.
 						<p>{m.km_of_roads(kilometres(shown.undated.km))}</p>
 					{/if}
 					{#if drawError}
-						<p role="alert">{m.map_cant_be_drawn(drawError)}</p>
+						<p role="alert">{phrase(m.map_cant_be_drawn(drawError))}</p>
 					{/if}
 					{#if streetError}
-						<p role="alert">{m.streets_less_exact(streetError)}</p>
+						<p role="alert">{phrase(m.streets_less_exact(streetError))}</p>
 					{/if}
 				</div>
 			{/if}

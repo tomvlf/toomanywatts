@@ -5,6 +5,7 @@ Shows which named-climb catalog this install holds, so two installs can be compa
 missing catalog is seen instead of silently naming no climb.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { onMount } from 'svelte';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { NamedClimbCatalogStatus } from '../application/dto';
@@ -32,7 +33,7 @@ missing catalog is seen instead of silently naming no climb.
 						value: m.climbs_count(read.value.count),
 						detail: m.catalog_detail(String(read.value.version), String(read.value.packs))
 					}
-				: { value: m.unavailable, detail: read.error };
+				: { value: m.unavailable, detail: phrase(read.error) };
 		})();
 	});
 </script>

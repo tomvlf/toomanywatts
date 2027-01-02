@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setLocale } from '$lib/shared-kernel/locale';
 import type { PickableItem } from './picks';
 import { searchLibrary, withoutTerm } from './search';
 
@@ -135,4 +136,31 @@ it('cuts a term out where it stands, leaving the same word elsewhere', () => {
 	const typed = 'tempo or tempo';
 	expect(withoutTerm(typed, { from: 9, text: 'tempo' }).trimEnd()).toBe('tempo or');
 	expect(withoutTerm(typed, { from: 0, text: 'tempo' }).trimStart()).toBe('or tempo');
+});
+
+describe('the search in French and Dutch', () => {
+	afterEach(() => setLocale('en'));
+	it.each([
+		['moins de 40 min', 'under 40 min'],
+		['onder 40 min', 'under 40 min'],
+		['1 heure facile', '1 hour easy'],
+		['1 uur makkelijk', '1 hour easy'],
+		['intervalles', 'intervals'],
+		['intervallen', 'intervals'],
+		['récupération', 'recovery'],
+		['une sortie longue', 'long ride'],
+		['een lange rit', 'long ride'],
+		['zwaar', 'hard'],
+		['difficile', 'hard'],
+		['plus de 2 h', 'over 2 h']
+	])('reads "%s" as "%s"', (typed, english) => {
+		expect(searchLibrary(items, typed).unknown).toEqual([]);
+		expect(names(typed)).toEqual(names(english));
+	});
+	it('names what it understood in the active language', () => {
+		setLocale('fr');
+		expect(labels('moins de 40 min facile')).toEqual(['Moins de 40 min', 'Facile']);
+		setLocale('nl');
+		expect(labels('20 min test')).toEqual(['Test van 20 min']);
+	});
 });

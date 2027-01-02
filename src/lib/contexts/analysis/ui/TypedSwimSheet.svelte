@@ -4,6 +4,7 @@
 The panel to type a swim in: only what you know afterwards. Nothing is filled in for how hard it felt.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { application } from '$lib/composition';
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import { messages } from './messages';
@@ -109,7 +110,7 @@ The panel to type a swim in: only what you know afterwards. Nothing is filled in
 				<label><input type="radio" name="hard" {value} bind:group={hard} />{value}</label>
 			{/each}
 		</fieldset>
-		{#if error}<p role="alert">{error}</p>{/if}
+		{#if error}<p role="alert">{phrase(error)}</p>{/if}
 		<button class="go" disabled={busy}>{m.save}</button>
 	</form>
 </Sheet>

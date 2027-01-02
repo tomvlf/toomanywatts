@@ -3,6 +3,7 @@
  * @file Works out to which days a session can move, and what is good or bad about each.
  */
 
+import { sessionWords } from '$lib/shared-kernel/session-name';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { DoneActivity, PlannedSession, Plan } from '../../domain/model';
 import type { Clock, DoneActivityReader, PlanRepository } from '../../domain/ports';
@@ -12,7 +13,7 @@ import { planDay } from '../../domain/services/plan-day';
 import { dayKind } from '../../domain/services/session-kind';
 import { sportLabel } from '../dto';
 import type { ElsewhereItem } from './calendar-month';
-import { kindLabel } from './coach-road';
+import { coachWords } from '../words';
 
 export type { MoveDay } from '../../domain/services/athlete-change';
 
@@ -30,18 +31,9 @@ export type MoveDayView = Readonly<{
 	best: boolean;
 }>;
 
-/** The words for the coach rule a move goes past; anything else is more than the coach planned. */
-const WARNING_WORDS: Readonly<Record<string, string>> = {
-	'hard-spacing': 'Two hard days in a row',
-	'taper-integrity': 'Hard work close to the goal',
-	'recovery-week': 'This is a recovery week',
-	'session-spike-cap': 'Longer than you are used to',
-	'ramp-rate': 'A big week'
-};
-
 /** The few words a change's message gives for the first coach rule it goes past. */
 export const ruleWords = (rule: string): string =>
-	WARNING_WORDS[rule] ?? 'More than your coach planned';
+	coachWords().rules[rule] ?? coachWords().more_than_planned;
 
 /** A session's name as the sheet says it: "hard ride". */
 function sessionName(plan: Plan, session: PlannedSession): string {
@@ -49,7 +41,7 @@ function sessionName(plan: Plan, session: PlannedSession): string {
 		(item) => session.date >= item.startDate && session.date <= item.endDate
 	);
 	const kind = week ? dayKind(session, week) : session.intensity;
-	return kindLabel(kind, session.sport ?? 'ride', sportLabel).toLowerCase();
+	return sessionWords(kind, session.sport ?? 'ride', sportLabel(session.sport));
 }
 
 /** What else is on a day, as one short name: a session, then an activity, then Intervals.icu. */
@@ -109,14 +101,15 @@ export const MoveDays =
 			activities: done.value.filter((item) => item.day === date && !item.simulated),
 			elsewhere: elsewhere.filter((item) => item.day === date)
 		});
+		const words = coachWords();
 		const views: MoveDayView[] = days.value.map((day) => {
 			const content = onDay(day.date);
 			return {
 				date: day.date,
 				swapsWith: day.swapsWith,
 				hold: day.swapsWith
-					? `Swap with ${sessionName(plan, day.swapsWith)}`
-					: (contentName(plan, content) ?? 'Free'),
+					? words.swap_with(sessionName(plan, day.swapsWith))
+					: (contentName(plan, content) ?? words.free),
 				warning: day.warning ? ruleWords(day.warning.id) : null,
 				best: false
 			};

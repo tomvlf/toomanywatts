@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDate, formatNumber } from '$lib/shared-kernel/format';
 	// The sheet for one threshold field of the Athlete page (docs/prototypes/athlete/
 	// 9-the-bottle.html): the value in effect and its age, a suggestion that only fills the
@@ -388,7 +389,7 @@
 
 <Sheet bind:open title={fieldName}>
 	{#if loadError}
-		<p role="alert">{loadError}</p>
+		<p role="alert">{phrase(loadError)}</p>
 	{:else}
 		{#if fact}
 			<dl class="fact">
@@ -514,7 +515,7 @@
 				{#if previewed}
 					<div class="preview">
 						{#if !previewed.ok}
-							<p>{previewed.error}</p>
+							<p>{phrase(previewed.error)}</p>
 						{:else}
 							{const v = $derived(previewed.value)}
 							{const before = $derived(zoneThreshold(v.before))}
@@ -552,7 +553,7 @@
 		</form>
 
 		<div bind:this={feedbackEl} class="feedback" tabindex="-1">
-			{#if errorMessage}<p role="alert">{errorMessage}</p>{/if}
+			{#if errorMessage}<p role="alert">{phrase(errorMessage)}</p>{/if}
 			{#if successMessage}<p role="status">{successMessage}</p>{/if}
 		</div>
 

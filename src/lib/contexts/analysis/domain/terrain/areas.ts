@@ -3,6 +3,7 @@
  * @file Tells in which area a climb is.
  */
 
+import { getLocale, type Locale } from '$lib/shared-kernel/locale';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 
 /** A riding area a climb belongs to, as the place buttons on the climbs page name it. */
@@ -79,7 +80,73 @@ const AREAS: readonly (Area & Readonly<{ boxes: readonly Box[] }>)[] = [
 	{ id: 'carpathians', name: 'Carpathians', boxes: [[48.9, 17.8, 50.1, 23.0]] }
 ];
 
-/** The area a climb is in, by its top; null outside every area. */
+/** The names that differ in French and Dutch; every other area keeps its name. */
+const NAMES: Partial<Record<Locale, Readonly<Record<string, string>>>> = {
+	fr: {
+		flanders: 'Ardennes flamandes',
+		'west-flanders': 'Flandre-Occidentale',
+		hageland: 'Brabant et Hageland',
+		haspengouw: 'Hesbaye',
+		limburg: 'Limbourg',
+		nijmegen: 'Nimègue',
+		utrecht: 'Collines d’Utrecht',
+		'north-limburg': 'Limbourg du Nord',
+		holland: 'Hollande',
+		'black-forest': 'Forêt-Noire',
+		pyrenees: 'Pyrénées',
+		basque: 'Pays basque',
+		asturias: 'Asturies et Cantabrie',
+		galicia: 'Galice',
+		catalonia: 'Catalogne',
+		mallorca: 'Majorque',
+		canaries: 'Îles Canaries',
+		andalusia: 'Andalousie',
+		valencia: 'Valence',
+		'central-spain': 'Centre de l’Espagne',
+		corsica: 'Corse',
+		sardinia: 'Sardaigne',
+		sicily: 'Sicile',
+		'french-alps': 'Alpes françaises',
+		piedmont: 'Piémont et Aoste',
+		friuli: 'Frioul',
+		lombardy: 'Lombardie et Trentin',
+		apennines: 'Apennins',
+		'southern-italy': 'Italie du Sud',
+		sudetes: 'Sudètes',
+		carpathians: 'Carpates'
+	},
+	nl: {
+		flanders: 'Vlaamse Ardennen',
+		'west-flanders': 'West-Vlaanderen',
+		hageland: 'Brabant en Hageland',
+		ardennes: 'Ardennen',
+		utrecht: 'Utrechtse Heuvelrug',
+		'north-limburg': 'Noord-Limburg',
+		vosges: 'Vogezen',
+		'black-forest': 'Zwarte Woud',
+		pyrenees: 'Pyreneeën',
+		basque: 'Baskenland',
+		asturias: 'Asturië en Cantabrië',
+		galicia: 'Galicië',
+		catalonia: 'Catalonië',
+		canaries: 'Canarische Eilanden',
+		andalusia: 'Andalusië',
+		'central-spain': 'Midden-Spanje',
+		sardinia: 'Sardinië',
+		sicily: 'Sicilië',
+		'massif-central': 'Centraal Massief',
+		'french-alps': 'Franse Alpen',
+		piedmont: 'Piëmont en Aosta',
+		dolomites: 'Dolomieten',
+		lombardy: 'Lombardije en Trentino',
+		apennines: 'Apennijnen',
+		'southern-italy': 'Zuid-Italië',
+		sudetes: 'Sudeten',
+		carpathians: 'Karpaten'
+	}
+};
+
+/** The area a climb is in, by its top, by its English name; null outside every area. */
 export function areaOf(top: LatLng): Area | null {
 	const found = AREAS.find(({ boxes }) =>
 		boxes.some(
@@ -89,3 +156,9 @@ export function areaOf(top: LatLng): Area | null {
 	);
 	return found ? { id: found.id, name: found.name } : null;
 }
+
+/**
+ * An area's name in the active language. Climbs are prepared in a worker, which does not know the
+ * language, so the page asks for the name afterwards.
+ */
+export const areaName = ({ id, name }: Area): string => NAMES[getLocale()]?.[id] ?? name;

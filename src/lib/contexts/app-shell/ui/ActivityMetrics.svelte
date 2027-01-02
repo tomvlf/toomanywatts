@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatNumber } from '$lib/shared-kernel/format';
 	import type { Recording } from '../../analysis/application/dto';
 	import { formatClock, formatMetres, formatPace, formatSpan } from '$lib/shared-kernel/units';
@@ -95,4 +96,4 @@
 			{/each}
 		</dl>
 	{/if}
-{:else}<p role="alert">{found.error}</p>{/if}
+{:else}<p role="alert">{phrase(found.error)}</p>{/if}

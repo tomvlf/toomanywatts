@@ -11,6 +11,7 @@ import { addedByAthlete, skippedByAthlete } from '../../domain/services/athlete-
 import { dayKind, type SessionKind } from '../../domain/services/session-kind';
 import { planDay } from '../../domain/services/plan-day';
 import type { Clock, DoneActivityReader, PlanRepository } from '../../domain/ports';
+import { coachWords } from '../words';
 
 /** One planned session as the calendar shows it; the workout itself stays a stable ID. */
 export type PlanCalendarSession = Readonly<{
@@ -172,7 +173,7 @@ const toSession = (session: PlannedSession, week: PlanWeek): PlanCalendarSession
 /** A week's time in words: done, and of how much when something was planned. */
 export function weekTime(week: PlanCalendarWeek): string {
 	const done = hours(week.done.count ? week.done.minutes : 0);
-	return week.planned.count ? `${done} of ${hours(week.planned.minutes)}` : done;
+	return week.planned.count ? coachWords().done_of(done, hours(week.planned.minutes)) : done;
 }
 
 /** Lay out whole Monday-to-Sunday weeks from one plan and the saved activities. Pure. */

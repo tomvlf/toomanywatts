@@ -9,6 +9,7 @@
  * once per recorded second, never per animation frame.
  */
 
+import { phrase } from '$lib/ui/phrases';
 import { formatNumber } from '$lib/shared-kernel/format';
 import { unitWords } from '$lib/shared-kernel/locale';
 import { formatClock, formatMetres, formatPace } from '$lib/shared-kernel/units';
@@ -60,15 +61,15 @@ export type NoteState = Readonly<{
  */
 export function noteOf(s: NoteState): Note | null {
 	const m = messages();
-	if (s.error) return { text: s.error, alert: true };
-	if (s.trainer) return { text: s.trainer, alert: true };
-	if (s.refused) return { text: s.refused, alert: true };
+	if (s.error) return { text: phrase(s.error), alert: true };
+	if (s.trainer) return { text: phrase(s.trainer), alert: true };
+	if (s.refused) return { text: phrase(s.refused), alert: true };
 	if (s.bailout === 'workout') return { text: m.note_low_cadence, alert: false };
 	if (s.bailout === 'gears') return { text: m.note_pedal_resume, alert: false };
 	if (s.waitingGps) return { text: m.note_waiting_gps, alert: false };
 	if (s.autoPaused) return { text: m.note_auto_paused, alert: false };
-	if (s.workoutNotice) return { text: s.workoutNotice, alert: false };
-	if (s.controllerNotice) return { text: s.controllerNotice, alert: false };
+	if (s.workoutNotice) return { text: phrase(s.workoutNotice), alert: false };
+	if (s.controllerNotice) return { text: phrase(s.controllerNotice), alert: false };
 	if (s.ergOff) return { text: m.note_erg_off, alert: false };
 	if (s.gearsEnd) return { text: s.gearsEnd, alert: false };
 	if (s.status) return { text: s.status, alert: false };

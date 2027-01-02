@@ -146,6 +146,14 @@ export const en = {
 
 	/** The activities list and page. */
 	activities: 'Activities',
+	/** Where the list of climbs comes from. */
+	climb_data: 'Climb data © OpenStreetMap contributors (ODbL); CycleTrip, CC BY 4.0.',
+	/** Where the heights come from. */
+	climb_heights: 'Heights: Copernicus EU-DEM.',
+	/** The power zones an activity names, by their English name; that name stays when there is no other. */
+	band_names: {} as Readonly<Record<string, string>>,
+	/** Between a time and its target: "5:00 at 250 W". */
+	at: 'at',
 	activity: 'Activity',
 	no_activities: 'No activities',
 	no_activities_period: 'No activities in this period.',
@@ -577,7 +585,7 @@ export const en = {
 	/** Map key, activity sheet and wellness check-in words. */
 	gradient: 'Gradient',
 	scope_from: (x: string) => `From ${x}`,
-	whole_activity: (activity: string) => `Whole ${activity}`,
+	whole_activity: (activity: string | null) => `Whole ${activity ?? 'activity'}`,
 	slide_along: (channel: string, activity: string) =>
 		`${channel}; slide to move along the ${activity}`,
 	slide_through: (channel: string, activity: string) =>

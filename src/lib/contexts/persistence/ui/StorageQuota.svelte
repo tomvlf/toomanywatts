@@ -4,6 +4,7 @@
 The panel of Settings that shows how much room the data takes.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDate } from '$lib/shared-kernel/format';
 	import { onMount } from 'svelte';
 	import type { StorageQuota } from '../application/dto';
@@ -60,7 +61,7 @@ The panel of Settings that shows how much room the data takes.
 		{/if}
 	</div>
 	{#if error}
-		<p role="alert">{error}</p>
+		<p role="alert">{phrase(error)}</p>
 	{/if}
 	{#if quota && !quota.persistent}
 		<button type="button" onclick={() => refresh(true)} disabled={pending !== null}>

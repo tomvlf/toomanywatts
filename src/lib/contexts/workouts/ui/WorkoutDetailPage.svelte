@@ -4,13 +4,16 @@
 The page of one workout.
 -->
 <script lang="ts">
+	import { libraryName } from '$lib/shared-kernel/library-name';
+	import { phrase } from '$lib/ui/phrases';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { application } from '$lib/composition';
 	import { workoutProfile } from '$lib/contexts/workouts/module';
-	import { effortName, effortOf, emphasisName } from '$lib/shared-kernel/effort';
+	import { effortOf, emphasisName } from '$lib/shared-kernel/effort';
 	import { formatNumber, hours } from '$lib/shared-kernel/format';
+	import { sessionTitle } from '$lib/shared-kernel/session-name';
 	import { getSport, measuredInWatts, sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { formatClock, formatPace, paceAtPercent } from '$lib/shared-kernel/units';
@@ -118,7 +121,7 @@ The page of one workout.
 		const kind = entry?.emphasis ?? null;
 		const effort = kind ? effortOf(kind) : opened.trainingIntensity;
 		const label = sportName(opened.sport, opened.sportLabel);
-		const sport = effort ? `${effortName(effort)} ${label.toLowerCase()}` : label;
+		const sport = effort ? sessionTitle(effort, opened.sport, label) : label;
 		const trains = kind ? emphasisName(kind) : '';
 		return trains && kind !== 'vo2'
 			? `${sport}, ${trains.toLowerCase()}`
@@ -195,14 +198,14 @@ The page of one workout.
 		<div class="message">
 			<BackButton href={resolve('/library')} />
 			{#if workout}
-				<p role="alert">{m.open_failed(workout.error)}</p>
+				<p role="alert">{phrase(m.open_failed(workout.error))}</p>
 			{:else}
 				<p role="status">{m.opening}</p>
 			{/if}
 		</div>
 	{:else}
 		{const opened = $derived(workout.value)}
-		{const title = $derived(entry?.title ?? opened.name)}
+		{const title = $derived(libraryName(opened.id, entry?.title ?? opened.name))}
 		<div class="picture">
 			<div class="tools">
 				<BackButton href={resolve('/library')} />
@@ -228,7 +231,7 @@ The page of one workout.
 				/>
 			{:else if profile && !profile.ok}
 				<p class="failure" role="status">
-					{needsCss(opened) ? m.css_required : profile.error}
+					{needsCss(opened) ? m.css_required : phrase(profile.error)}
 				</p>
 			{/if}
 		</div>
@@ -257,7 +260,7 @@ The page of one workout.
 			>
 				{opened.sport === 'swim' ? m.at_pool : m.start}
 			</button>
-			{#if saveError}<p role="alert">{saveError}</p>{/if}
+			{#if saveError}<p role="alert">{phrase(saveError)}</p>{/if}
 
 			<section class="structure" aria-labelledby="steps-heading">
 				<h2 id="steps-heading">{m.steps}</h2>

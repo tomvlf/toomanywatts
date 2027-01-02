@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDate, hours } from '$lib/shared-kernel/format';
 	import type {
 		AdaptAfterMissedSessionsInput,
@@ -148,7 +149,7 @@
 	{/if}
 
 	{#if errorMessage}
-		<p class="feedback" role="alert" aria-live="assertive">{errorMessage}</p>
+		<p class="feedback" role="alert" aria-live="assertive">{phrase(errorMessage)}</p>
 	{/if}
 	{#if successMessage}
 		<p class="feedback" role="status" aria-live="polite">{successMessage}</p>

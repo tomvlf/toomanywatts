@@ -4,6 +4,7 @@
 The button "Connect a device", with what went wrong and what to do about it below.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { settled } from '$lib/shared-kernel/types';
 	import { devices } from '$lib/composition';
 	import { afterRefusal, anyPickerReason, pickerCancelled } from './permission-copy';
@@ -53,7 +54,7 @@ The button "Connect a device", with what went wrong and what to do about it belo
 	</button>
 	<!-- Why the picker opens, said before it opens (DESIGN.md rule 5). -->
 	<p id="{id}-reason" class="reason">{anyPickerReason(bluetoothAvailable)}</p>
-	<p role="status">{message}</p>
+	<p role="status">{phrase(message)}</p>
 	{#if help}<p class="help">{help}</p>{/if}
 </div>
 

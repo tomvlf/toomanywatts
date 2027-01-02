@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { ClimbNameSource } from '$lib/contexts/analysis/application/dto';
 	import { messages } from '../messages';
@@ -92,7 +93,7 @@
 				{/if}
 			</div>
 		</form>
-		{#if errorMessage}<p role="alert">{errorMessage}</p>{/if}
+		{#if errorMessage}<p role="alert">{phrase(errorMessage)}</p>{/if}
 		{#if successMessage}<p role="status" aria-live="polite">{successMessage}</p>{/if}
 	</section>
 {/if}

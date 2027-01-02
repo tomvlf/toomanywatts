@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import type { GoalWarningsDto } from '../application/queries/goal-warnings';
 	import { messages } from './messages';
@@ -41,7 +42,7 @@
 
 	{#if error}
 		<p class="error" role="alert">
-			{m.check_failed(error)}
+			{phrase(m.check_failed(error))}
 		</p>
 	{:else if checking && !view}
 		<p role="status">{m.checking}</p>
@@ -61,7 +62,7 @@
 					{#each warnings as warning (warning.id)}
 						<li class="warning-item {warning.status}">
 							<strong>{warning.status === 'warning' ? m.warning : m.data_unavailable}</strong>
-							<p>{warning.explanation}</p>
+							<p>{phrase(warning.explanation)}</p>
 							<code>{warning.ruleId}</code>
 						</li>
 					{/each}
@@ -69,7 +70,7 @@
 			</details>
 		{/if}
 		{#each figures as figure (figure.id)}
-			<p class="note">{figure.explanation}</p>
+			<p class="note">{phrase(figure.explanation)}</p>
 		{/each}
 	{:else}
 		<p class="note">--</p>
