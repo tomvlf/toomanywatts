@@ -40,7 +40,7 @@ export const SIDES: Readonly<{
 	/** Puts you on the road or the water of a view, along its slope; nothing without a picture. */
 	ride: (
 		ctx: Brush,
-		v: SceneView,
+		v: Pick<SceneView, 'w' | 'k' | 'cx' | 'base' | 'slope' | 'roll'>,
 		you: Readonly<{
 			figure: SidePose;
 			picture: ImageBitmap | null;

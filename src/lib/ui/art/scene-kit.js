@@ -634,7 +634,7 @@ const wood = (
 	}
 	list.sort((p, r) => p[1] - r[1]);
 	for (const [x, py, h, s] of list)
-		kind(g, x, py, h, tones, ...(kind === oak ? [undefined, s] : [s]));
+		kind(g, x, py, h, tones, ...(kind === oak || kind === poplar ? [undefined, s] : [s]));
 };
 
 /* ---- near the ground ---- */

@@ -239,8 +239,8 @@ const cabin = {
 	dark: '#3f2724',
 	pane: '#ffe08a'
 };
-/** A buoy on the water. */
-const buoy = (g, x, y, s) => {
+/** A buoy on the water; its colors are its shade and its light side. */
+const buoy = (g, x, y, s, [dark, light] = ['#d4441f', '#ff7a3c']) => {
 	const { ctx } = g;
 	ctx.fillStyle = glass('#0d3c52', 0.3);
 	dot(ctx, x, y + s * 0.06, s * 0.9, s * 0.16);
@@ -248,9 +248,9 @@ const buoy = (g, x, y, s) => {
 	ctx.beginPath();
 	ctx.rect(x - s * 2, y - s * 3, s * 4, s * 3 + 1);
 	ctx.clip();
-	ctx.fillStyle = '#d4441f';
+	ctx.fillStyle = dark;
 	dot(ctx, x, y - s * 0.44, s * 0.72);
-	ctx.fillStyle = '#ff7a3c';
+	ctx.fillStyle = light;
 	dot(ctx, x + s * 0.12 * g.sun, y - s * 0.54, s * 0.56);
 	ctx.fillStyle = glass('#ffffff', 0.9);
 	ctx.fillRect(x - s * 0.7, y - s * 0.56, s * 1.4, s * 0.18);
@@ -342,76 +342,92 @@ const birdsAt = (g, v, x, color) =>
 	);
 
 /* ---- swimming ---- */
-const pool = (v) => {
+/** The air and the shore of the pool on Home: trees, cabins in bright colors and a deck. */
+const LIDO = {
+	/** A fair day with two clouds. */
+	air(g, v) {
+		sky(g, v.w, v.hz + 10, ['#58b9ea', '#93d6f5', '#d2f0fb', '#f6fcf6']);
+		sun(g, v.w * 0.82, v.sky + 34, 26, '#fffdf0', '#fff6c9');
+		cloud(g, v.w * 0.24, v.sky + (v.hz - v.sky) * 0.34, 88, '#ffffff', '#c5e5f2', 5);
+		cloud(g, v.w * 0.62, v.sky + (v.hz - v.sky) * 0.16, 56, '#ffffff', '#c5e5f2', 2);
+	},
+	/** Trees, a hedge, and cabins on a deck with parasols. */
+	shore(g, v) {
+		const deck = v.hz - 2;
+		wood(g, {
+			y: () => deck - 12,
+			gap: 24,
+			low: 52,
+			high: 84,
+			tones: LEAVES,
+			kind: oak,
+			seed: 9,
+			deep: 5
+		});
+		hedge(
+			g,
+			[
+				[-10, deck - 5],
+				[v.w + 10, deck - 5]
+			],
+			11,
+			['#1f6650', '#2f8658', '#6fbb5c'],
+			4
+		);
+		// Cabins in bright colors, then the deck.
+		const cabins = Math.ceil(v.w / 30);
+		range(cabins, (i) => {
+			const x = i * 30 + 2;
+			if (x > v.w * 0.44 && x < v.w * 0.7) return;
+			const color = ['#e5533f', '#1d8388', '#f6b53c', '#ffffff'][i % 4];
+			g.ctx.fillStyle = color;
+			g.ctx.fillRect(x, deck - 42, 26, 40);
+			g.ctx.fillStyle = glass('#12344f', 0.16);
+			g.ctx.fillRect(x, deck - 42, 8, 40);
+			for (let n = 0; n < 4; n++) g.ctx.fillRect(x + 6.5 * n, deck - 42, 1, 40);
+			g.ctx.fillStyle = mix(color, '#12344f', 0.34);
+			g.ctx.fillRect(x + 7, deck - 31, 12, 29);
+			poly(
+				g,
+				[
+					[x - 3, deck - 41],
+					[x + 13, deck - 56],
+					[x + 29, deck - 41]
+				],
+				'#fff6e6'
+			);
+			poly(
+				g,
+				[
+					[x - 3, deck - 41],
+					[x + 13, deck - 56],
+					[x + 13, deck - 41]
+				],
+				'#e6d6c0'
+			);
+		});
+		g.ctx.fillStyle = fade(g, deck - 4, v.hz + 12, ['#f3e4cd', '#dcc7aa']);
+		g.ctx.fillRect(-4, deck - 4, v.w + 8, 16);
+		range(Math.ceil(v.w / 74), (i) => {
+			const x = 34 + i * 74;
+			shadow(g, x, deck + 2, 15);
+			art(
+				g,
+				x,
+				deck + 2,
+				0.95,
+				WATERS.parasol(['#e8483f', '#1d8388', '#f6b53c'][i % 3], '#fff6ea')
+			);
+		});
+	}
+};
+/** The outdoor pool, with cabins and trees on the far side, under a sky of these colors. */
+const pool = (v, look = LIDO) => {
 	const s = sheets(v, 1);
 	const { k } = v;
-	let g = s.next(0);
-	sky(g, v.w, v.hz + 10, ['#58b9ea', '#93d6f5', '#d2f0fb', '#f6fcf6']);
-	sun(g, v.w * 0.82, v.sky + 34, 26, '#fffdf0', '#fff6c9');
-	cloud(g, v.w * 0.24, v.sky + (v.hz - v.sky) * 0.34, 88, '#ffffff', '#c5e5f2', 5);
-	cloud(g, v.w * 0.62, v.sky + (v.hz - v.sky) * 0.16, 56, '#ffffff', '#c5e5f2', 2);
-	g = s.next(0.3);
-	const deck = v.hz - 2;
-	wood(g, {
-		y: () => deck - 12,
-		gap: 24,
-		low: 52,
-		high: 84,
-		tones: LEAVES,
-		kind: oak,
-		seed: 9,
-		deep: 5
-	});
-	hedge(
-		g,
-		[
-			[-10, deck - 5],
-			[v.w + 10, deck - 5]
-		],
-		11,
-		['#1f6650', '#2f8658', '#6fbb5c'],
-		4
-	);
-	// Cabins in bright colors, then the deck.
-	const cabins = Math.ceil(v.w / 30);
-	range(cabins, (i) => {
-		const x = i * 30 + 2;
-		if (x > v.w * 0.44 && x < v.w * 0.7) return;
-		const color = ['#e5533f', '#1d8388', '#f6b53c', '#ffffff'][i % 4];
-		g.ctx.fillStyle = color;
-		g.ctx.fillRect(x, deck - 42, 26, 40);
-		g.ctx.fillStyle = glass('#12344f', 0.16);
-		g.ctx.fillRect(x, deck - 42, 8, 40);
-		for (let n = 0; n < 4; n++) g.ctx.fillRect(x + 6.5 * n, deck - 42, 1, 40);
-		g.ctx.fillStyle = mix(color, '#12344f', 0.34);
-		g.ctx.fillRect(x + 7, deck - 31, 12, 29);
-		poly(
-			g,
-			[
-				[x - 3, deck - 41],
-				[x + 13, deck - 56],
-				[x + 29, deck - 41]
-			],
-			'#fff6e6'
-		);
-		poly(
-			g,
-			[
-				[x - 3, deck - 41],
-				[x + 13, deck - 56],
-				[x + 13, deck - 41]
-			],
-			'#e6d6c0'
-		);
-	});
-	g.ctx.fillStyle = fade(g, deck - 4, v.hz + 12, ['#f3e4cd', '#dcc7aa']);
-	g.ctx.fillRect(-4, deck - 4, v.w + 8, 16);
-	range(Math.ceil(v.w / 74), (i) => {
-		const x = 34 + i * 74;
-		shadow(g, x, deck + 2, 15);
-		art(g, x, deck + 2, 0.95, WATERS.parasol(['#e8483f', '#1d8388', '#f6b53c'][i % 3], '#fff6ea'));
-	});
-	g = s.next(0.6);
+	look.air(s.next(0), v);
+	look.shore(s.next(0.3), v, v.hz + 4);
+	let g = s.next(0.6);
 	g.ctx.fillStyle = '#fffdf6';
 	g.ctx.fillRect(-4, v.hz + 7, v.w + 8, 5);
 	g.ctx.fillStyle = '#4fb6cf';
@@ -465,126 +481,203 @@ const pool = (v) => {
 	});
 	return s;
 };
-/** Open water: a green lake, or the sea in the evening for a hard day. */
-const lake = (v, hard) => {
-	const s = sheets(v, 1);
+/** What a green lake looks like, and the sea in the evening for a hard day. */
+const LAKES = {
+	green: {
+		/** Soft green light with one cloud. */
+		air(g, v) {
+			sky(g, v.w, v.hz + 10, ['#8fd0a8', '#bde4b0', '#e3f3c8', '#fafbe4']);
+			sun(g, v.w * 0.82, v.sky + 28, 25, '#fffef2', '#fdffd9');
+			cloud(g, v.w * 0.2, v.sky + (v.hz - v.sky) * 0.28, 82, '#ffffff', '#d3ead4', 3);
+		},
+		/** Low mountains, closer on both sides. */
+		far(g, v) {
+			distant(
+				g,
+				v,
+				{ tones: ['#8cc0a8', '#9fcfae', '#b6debb', '#cbe9c4'], fog: '#e0f1c6', mist: 0.9 },
+				62,
+				12
+			);
+			shoreTops(g, v, {
+				tones: ['#245f55', '#357f5a', '#5ba45c', '#8cc868'],
+				fog: '#cfe8b4',
+				mist: 0.55,
+				steep: 1,
+				rough: 0.8
+			});
+			climbing(g, v, ['#1b4f48', '#2a6c52', '#4f954f']);
+		},
+		/** The far side of the lake. */
+		shore(g, v, y) {
+			firs(g, v, y, ['#184a42', '#256650', '#3f8a54', '#7dbb5c'], 0.72);
+			cottage(g, v.w * 0.7, y);
+		},
+		water: ['#b5e0c0', '#56b0a4', '#2a8a8c'],
+		deep: ['#4db3a6', '#25867f', '#135f62', '#0b4448'],
+		bed: ['#1d7672', '#125a5c'],
+		plants: ['#1f8a66', '#3aa872', '#16705c'],
+		floor: ['#136462', '#0b4448'],
+		rocks: ['#0e4c4e', '#1c6c66', '#44957e'],
+		rays: '#f2ffd9',
+		/** What swims below you. */
+		fish(g, v) {
+			school(
+				g,
+				v.w * 0.72,
+				v.base + 80 * v.k,
+				58,
+				18,
+				13,
+				['#4f9a92', '#c9f0de', '#3a807c'],
+				5,
+				15
+			);
+			fish(g, v.w * 0.2, v.base + 106 * v.k, 52, ['#2c6a5a', '#a9cf8e', '#c96a4a'], 1);
+		},
+		glass: {
+			veil: [glass('#4bb0a2', 0.2), glass('#1f7f7a', 0.34), glass('#135f62', 0)],
+			bright: '#33968c',
+			seed: 2
+		}
+	},
+	sea: {
+		/** The sun goes down. */
+		air(g, v) {
+			sky(g, v.w, v.hz + 10, ['#ff8a76', '#ffa983', '#ffcf9f', '#ffeecb']);
+			sun(g, v.w * 0.16, v.hz - 40, 30, '#fff6d8', '#ffe2a4');
+			streaks(g, v.w, v.sky * 0.5, v.hz - 50, '#fff0dc', 6, 10);
+		},
+		/** The coast in the evening light. */
+		far(g, v) {
+			distant(
+				g,
+				v,
+				{ tones: ['#d98a88', '#e59c90', '#f2b39c', '#fac7a8'], fog: '#ffc9a2', mist: 0.9 },
+				46,
+				7
+			);
+			// The rocks of the coast, one for every hard part.
+			shoreTops(g, v, {
+				tones: ['#a8596a', '#d4827a', '#f3c0a0', '#fff0d8'],
+				fog: '#f9bd98',
+				mist: 0.5,
+				steep: 0.92,
+				rough: 1.15
+			});
+		},
+		/** What stands at the coast and sails before it. */
+		shore(g, v, y) {
+			headland(g, v.w * 0.86, y + 1);
+			sail(g, v.w * 0.3, y + 7, 30);
+			sail(g, v.w * 0.44, y + 3, 17);
+		},
+		water: ['#ffb694', '#4f9fb8', '#226f97'],
+		deep: ['#3f9fc0', '#1f719c', '#124b78', '#0b3257'],
+		bed: ['#1c6590', '#124b78'],
+		plants: ['#1f7f8c', '#2f9f9a', '#176a80'],
+		floor: ['#14507c', '#0b3257'],
+		rocks: ['#0d3c62', '#1a5a84', '#3a86a8'],
+		rays: '#ffe9cf',
+		/** What swims below you. */
+		fish(g, v) {
+			school(
+				g,
+				v.w * 0.66,
+				v.base + 84 * v.k,
+				62,
+				20,
+				15,
+				['#ff9a5a', '#ffd9a0', '#ff7a4a'],
+				5,
+				13
+			);
+			school(
+				g,
+				v.w * 0.14,
+				v.base + 104 * v.k,
+				42,
+				14,
+				10,
+				['#8fd0e6', '#d6f1fa', '#6fb4d2'],
+				9,
+				12
+			);
+		},
+		glass: {
+			veil: [glass('#3b93b8', 0.22), glass('#1a6590', 0.34), glass('#124b78', 0)],
+			bright: '#2f86ac',
+			seed: 7
+		}
+	}
+};
+/** Woods that climb up the sides of the tops. */
+function climbing(g, v, tones) {
+	const roll = dice(5);
+	for (const p of tops(v))
+		range(Math.round(p.half * 0.5), () => {
+			const u = (roll() * 2 - 1) * 0.9;
+			return [
+				p.x + u * p.half,
+				p.y + p.high * Math.max(0.24, Math.abs(u) + roll() * (1 - Math.abs(u))) + 5,
+				6 + roll() * 9
+			];
+		})
+			.sort((a, b) => a[1] - b[1])
+			.forEach(([x, y, h]) => pine(g, x, Math.min(y, v.hz + 4), h, tones));
+}
+/** Pines along the shore, with an open place at `free`, a share of the width. */
+function firs(g, v, y, tones, free) {
+	wood(g, {
+		y: () => y,
+		gap: 12,
+		low: 20,
+		high: 46,
+		tones,
+		seed: 6,
+		deep: 3,
+		free: (x) => Math.abs(x - v.w * free) > 26
+	});
+}
+/** A cottage at the water, with a landing stage. */
+function cottage(g, x, y) {
+	house(g, x, y + 2, 25, cabin);
+	g.ctx.fillStyle = '#7f4630';
+	g.ctx.fillRect(x - 8, y + 1, 54, 2.6);
+	range(5, (i) => g.ctx.fillRect(x - 6 + i * 12, y + 2, 1.8, 7));
+}
+/** A rocky point with a lighthouse. */
+function headland(g, x, y) {
+	mountain(g, {
+		x,
+		top: y - 26,
+		base: y + 4,
+		left: 70,
+		right: 80,
+		seed: 8,
+		tones: ['#5f2f4a', '#82435a', '#b0616a', '#dd8d7c'],
+		fog: '#f2a98c',
+		mist: 0.1,
+		steep: 0.6
+	});
+	tower(g, x + 2, y - 22, 62);
+}
+/** Open water with its land behind and its depth under it; `look` is one of LAKES, or the water of a goal. */
+const lake = (v, look) => {
+	const s = sheets(v, look.side ?? 1);
 	const { k } = v;
-	const sea = hard;
-	let g = s.next(0);
-	if (sea) {
-		sky(g, v.w, v.hz + 10, ['#ff8a76', '#ffa983', '#ffcf9f', '#ffeecb']);
-		sun(g, v.w * 0.16, v.hz - 40, 30, '#fff6d8', '#ffe2a4');
-		streaks(g, v.w, v.sky * 0.5, v.hz - 50, '#fff0dc', 6, 10);
-	} else {
-		sky(g, v.w, v.hz + 10, ['#8fd0a8', '#bde4b0', '#e3f3c8', '#fafbe4']);
-		sun(g, v.w * 0.82, v.sky + 28, 25, '#fffef2', '#fdffd9');
-		cloud(g, v.w * 0.2, v.sky + (v.hz - v.sky) * 0.28, 82, '#ffffff', '#d3ead4', 3);
-	}
-	g = s.next(0.06);
-	if (sea) {
-		distant(
-			g,
-			v,
-			{ tones: ['#d98a88', '#e59c90', '#f2b39c', '#fac7a8'], fog: '#ffc9a2', mist: 0.9 },
-			46,
-			7
-		);
-		// The rocks of the coast, one for every hard part.
-		shoreTops(g, v, {
-			tones: ['#a8596a', '#d4827a', '#f3c0a0', '#fff0d8'],
-			fog: '#f9bd98',
-			mist: 0.5,
-			steep: 0.92,
-			rough: 1.15
-		});
-	} else {
-		distant(
-			g,
-			v,
-			{ tones: ['#8cc0a8', '#9fcfae', '#b6debb', '#cbe9c4'], fog: '#e0f1c6', mist: 0.9 },
-			62,
-			12
-		);
-		shoreTops(g, v, {
-			tones: ['#245f55', '#357f5a', '#5ba45c', '#8cc868'],
-			fog: '#cfe8b4',
-			mist: 0.55,
-			steep: 1,
-			rough: 0.8
-		});
-		const roll = dice(5);
-		for (const p of tops(v))
-			range(Math.round(p.half * 0.5), () => {
-				const u = (roll() * 2 - 1) * 0.9;
-				return [
-					p.x + u * p.half,
-					p.y + p.high * Math.max(0.24, Math.abs(u) + roll() * (1 - Math.abs(u))) + 5,
-					6 + roll() * 9
-				];
-			})
-				.sort((a, b) => a[1] - b[1])
-				.forEach(([x, y, h]) =>
-					pine(g, x, Math.min(y, v.hz + 4), h, ['#1b4f48', '#2a6c52', '#4f954f'])
-				);
-	}
-	g = s.next(0.24);
-	if (sea) {
-		// A rocky point with a lighthouse and a sailing boat.
-		const x = v.w * 0.86;
-		const y = v.hz + 6;
-		mountain(g, {
-			x,
-			top: y - 26,
-			base: y + 4,
-			left: 70,
-			right: 80,
-			seed: 8,
-			tones: ['#5f2f4a', '#82435a', '#b0616a', '#dd8d7c'],
-			fog: '#f2a98c',
-			mist: 0.1,
-			steep: 0.6
-		});
-		tower(g, x + 2, y - 22, 62);
-		sail(g, v.w * 0.3, y + 6, 30);
-		sail(g, v.w * 0.44, y + 2, 17);
-	} else {
-		const y = v.hz + 5;
-		wood(g, {
-			y: () => y,
-			gap: 12,
-			low: 20,
-			high: 46,
-			tones: ['#184a42', '#256650', '#3f8a54', '#7dbb5c'],
-			seed: 6,
-			deep: 3,
-			free: (x) => Math.abs(x - v.w * 0.72) > 26
-		});
-		house(g, v.w * 0.7, y + 2, 25, cabin);
-		g.ctx.fillStyle = '#7f4630';
-		g.ctx.fillRect(v.w * 0.7 - 8, y + 1, 54, 2.6);
-		range(5, (i) => g.ctx.fillRect(v.w * 0.7 - 6 + i * 12, y + 2, 1.8, 7));
-	}
-	g = s.next(0.6);
+	look.air(s.next(0), v);
+	look.far(s.next(0.06), v);
+	look.shore(s.next(0.24), v, v.hz + 5);
+	let g = s.next(0.6);
 	v.seen = s.list;
-	sheet(
-		g,
-		v,
-		v.hz + 7,
-		sea ? ['#ffb694', '#4f9fb8', '#226f97'] : ['#b5e0c0', '#56b0a4', '#2a8a8c'],
-		5
-	);
+	sheet(g, v, v.hz + 7, look.water, 5);
+	look.afloat?.(g, v);
 	buoy(g, v.w * 0.84, lerp(v.hz + 7, v.base, 0.62), 9 * Math.max(1, k * 0.7));
 	buoy(g, v.w * 0.6, lerp(v.hz + 7, v.base, 0.2), 4.4);
 	g = s.next(1);
 	const { ctx } = g;
-	ctx.fillStyle = fade(
-		g,
-		v.base,
-		v.h,
-		sea
-			? ['#3f9fc0', '#1f719c', '#124b78', '#0b3257']
-			: ['#4db3a6', '#25867f', '#135f62', '#0b4448']
-	);
+	ctx.fillStyle = fade(g, v.base, v.h, look.deep);
 	ctx.fillRect(-4, v.base, v.w + 8, v.h);
 	web(g, 0, v.base, v.w, 90 * k, '#ffffff', { long: 74, flat: 0.34, share: 0.24, seed: 8 });
 	// Dark ridges under water, then plants, stones and fish.
@@ -593,13 +686,7 @@ const lake = (v, hard) => {
 		[22, 170],
 		[9, 60]
 	]);
-	hill(g, {
-		y: (x) => bed - 46 + w1(x),
-		colors: sea ? ['#1c6590', '#124b78'] : ['#1d7672', '#125a5c'],
-		foot: v.h,
-		deep: 60
-	});
-	const plants = sea ? ['#1f7f8c', '#2f9f9a', '#176a80'] : ['#1f8a66', '#3aa872', '#16705c'];
+	hill(g, { y: (x) => bed - 46 + w1(x), colors: look.bed, foot: v.h, deep: 60 });
 	const roll = dice(31);
 	weeds(
 		g,
@@ -608,48 +695,22 @@ const lake = (v, hard) => {
 			bed - 12 + roll() * 12,
 			(44 + roll() * 62) * Math.max(0.8, k * 0.7)
 		]),
-		plants,
+		look.plants,
 		5
 	);
 	hill(g, {
 		y: (x) => bed - 4 + w1(x + 300) * 0.5,
-		colors: sea ? ['#14507c', '#0b3257'] : ['#136462', '#0b4448'],
+		colors: look.floor,
 		foot: v.h,
 		deep: 60,
 		seed: 4
 	});
-	stones(
-		g,
-		v,
-		bed + 2,
-		sea ? ['#0d3c62', '#1a5a84', '#3a86a8'] : ['#0e4c4e', '#1c6c66', '#44957e'],
-		8
-	);
-	rays(g, v, v.base, bed, sea ? '#ffe9cf' : '#f2ffd9', 6, 10);
-	if (sea) {
-		school(g, v.w * 0.66, v.base + 84 * k, 62, 20, 15, ['#ff9a5a', '#ffd9a0', '#ff7a4a'], 5, 13);
-		school(g, v.w * 0.14, v.base + 104 * k, 42, 14, 10, ['#8fd0e6', '#d6f1fa', '#6fb4d2'], 9, 12);
-	} else {
-		school(g, v.w * 0.72, v.base + 80 * k, 58, 18, 13, ['#4f9a92', '#c9f0de', '#3a807c'], 5, 15);
-		fish(g, v.w * 0.2, v.base + 106 * k, 52, ['#2c6a5a', '#a9cf8e', '#c96a4a'], 1);
-	}
+	stones(g, v, bed + 2, look.rocks, 8);
+	rays(g, v, v.base, bed, look.rays, 6, 10);
+	look.fish(g, v);
 	s.road = s.list.length;
 	g = s.next(1);
-	surface(
-		g,
-		v,
-		sea
-			? {
-					veil: [glass('#3b93b8', 0.22), glass('#1a6590', 0.34), glass('#124b78', 0)],
-					bright: '#2f86ac',
-					seed: 7
-				}
-			: {
-					veil: [glass('#4bb0a2', 0.2), glass('#1f7f7a', 0.34), glass('#135f62', 0)],
-					bright: '#33968c',
-					seed: 2
-				}
-	);
+	surface(g, v, look.glass);
 	return s;
 };
 /** A lighthouse. */
@@ -824,130 +885,107 @@ const boathouse = (g, x, y, s) => {
 		'#a87a58'
 	);
 };
-/** A rowing water: a calm river, a green lake, or a mountain lake. */
-const rowPlace = (kind) => (v) => {
-	const s = sheets(v, kind === 'mountain' ? -1 : 1);
-	let g = s.next(0);
-	const look = {
-		river: {
-			sky: ['#8fd3c2', '#bfe8cf', '#e4f6da', '#fbfbe6'],
-			water: ['#bfe8d2', '#5cb7ac', '#2b8a90', '#17666f'],
-			dark: '#0f5058'
+/** What the rowing waters look like: a calm river, a green lake and a mountain lake. */
+const ROWS = {
+	river: {
+		/** A fair day. */
+		air(g, v) {
+			sky(g, v.w, v.hz + 10, ['#8fd3c2', '#bfe8cf', '#e4f6da', '#fbfbe6']);
+			fair(g, v);
 		},
-		lake: {
-			sky: ['#a8d878', '#cdea9c', '#eaf6c4', '#fafbe2'],
-			water: ['#cdeaa6', '#57ad86', '#26806f', '#165c58'],
-			dark: '#0e4a48'
+		/** The land behind the river. */
+		far(g, v) {
+			const w0 = waves(14, [
+				[16, 180],
+				[6, 70]
+			]);
+			const rise = Math.max(0, ...tops(v).map((p) => p.high)) * 0.34;
+			hill(g, {
+				y: (x) => v.hz - 16 - rise + w0(x),
+				colors: ['#9fd8b4', '#b9e6c0'],
+				foot: v.hz + 10,
+				edge: '#e6f9e0',
+				deep: 60
+			});
+			hill(g, {
+				y: (x) => v.hz - 8 - rise * 0.4 + w0(x + 150) * 0.7,
+				colors: ['#7fc88c', '#a4dba0'],
+				foot: v.hz + 10,
+				edge: '#d7f5c4',
+				deep: 40
+			});
 		},
-		mountain: {
-			sky: ['#6f8fe8', '#a3aaf0', '#dcbfe8', '#ffd9cf'],
-			water: ['#e0bfe0', '#7f8fdc', '#3f5cba', '#2a3f94'],
-			dark: '#1c2c72'
-		}
-	}[kind];
-	sky(g, v.w, v.hz + 10, look.sky);
-	if (kind === 'mountain') {
-		sun(g, v.w * 0.2, v.hz - 70, 26, '#fff6e6', '#ffe0c4');
-		streaks(g, v.w, v.sky * 0.6, v.hz - 60, '#ffe6ea', 5, 9);
-	} else {
-		sun(g, v.w * 0.3, v.sky + 26, 27, '#fffef0', '#fffbd2');
-		cloud(g, v.w * 0.78, v.sky + (v.hz - v.sky) * 0.24, 82, '#ffffff', '#cfe9dc', 4);
-		cloud(g, v.w * 0.08, v.sky + (v.hz - v.sky) * 0.44, 60, '#ffffff', '#cfe9dc', 9);
-		birdsAt(g, v, v.w * 0.62, '#3f7f78');
-	}
-	g = s.next(0.06);
-	if (kind === 'mountain') {
-		distant(
-			g,
-			v,
-			{ tones: ['#9a9be0', '#aeaae8', '#c8b9ec', '#e2c8ea'], fog: '#e6c8e6', mist: 0.9 },
-			96,
-			5
-		);
-		shoreTops(g, v, {
-			tones: ['#33357f', '#4a4a9f', '#7a6cc0', '#c793c8'],
-			snow: ['#b5b2ea', '#fff3ef'],
-			line: 0.4,
-			fog: '#cfb2e2',
-			mist: 0.5
-		});
-	} else if (kind === 'lake') {
-		distant(
-			g,
-			v,
-			{ tones: ['#94c48c', '#a8d298', '#bfe0a8', '#d2ebb4'], fog: '#e2f2bc', mist: 0.9 },
-			74,
-			12
-		);
-		shoreTops(g, v, {
-			tones: ['#2a6a4c', '#3c8a50', '#68ad54', '#9fd066'],
-			fog: '#d6ebb0',
-			mist: 0.55,
-			steep: 1,
-			rough: 0.8
-		});
-	} else {
-		const w0 = waves(14, [
-			[16, 180],
-			[6, 70]
-		]);
-		const rise = Math.max(0, ...tops(v).map((p) => p.high)) * 0.34;
-		hill(g, {
-			y: (x) => v.hz - 16 - rise + w0(x),
-			colors: ['#9fd8b4', '#b9e6c0'],
-			foot: v.hz + 10,
-			edge: '#e6f9e0',
-			deep: 60
-		});
-		hill(g, {
-			y: (x) => v.hz - 8 - rise * 0.4 + w0(x + 150) * 0.7,
-			colors: ['#7fc88c', '#a4dba0'],
-			foot: v.hz + 10,
-			edge: '#d7f5c4',
-			deep: 40
-		});
-	}
-	g = s.next(0.24);
-	const y = v.hz + 6;
-	if (kind === 'river') {
-		wood(g, {
-			y: () => y - 4,
-			gap: 15,
-			low: 22,
-			high: 42,
-			tones: LEAVES,
-			kind: oak,
-			seed: 5,
-			deep: 3
-		});
-		grass(g, {
-			y: () => y + 2,
-			low: 3,
-			high: 8,
-			colors: ['#8fd163', '#479f4c', '#c4ec86'],
-			count: v.w,
-			seed: 4,
-			wide: 0.9
-		});
-		boathouse(g, v.w * 0.72, y + 2, 34);
-		willow(g, v.w * 0.1, y + 4, 92, 3);
-	} else {
-		const tones =
-			kind === 'lake'
-				? ['#1d5540', '#2c744c', '#4c9850', '#8fc65c']
-				: ['#23285f', '#33397a', '#4f52a0', '#8c77bf'];
-		wood(g, {
-			y: () => y,
-			gap: 11,
-			low: 18,
-			high: 44,
-			tones,
-			seed: 6,
-			deep: 3,
-			free: (x) => Math.abs(x - v.w * 0.77) > 30
-		});
-		if (kind === 'lake') boathouse(g, v.w * 0.74, y + 2, 30);
-		else
+		/** A meadow with trees, and a willow over the water. */
+		shore(g, v, y) {
+			meadowBank(g, v, y);
+			boathouse(g, v.w * 0.72, y + 2, 34);
+			willow(g, v.w * 0.1, y + 4, 92, 3);
+		},
+		water: ['#bfe8d2', '#5cb7ac', '#2b8a90', '#17666f'],
+		afloat: (g, v, y) => art(g, v.w * 0.24, lerp(y, v.base, 0.34), 0.5, P.duck()),
+		dark: '#0f5058',
+		plants: true
+	},
+	lake: {
+		/** A fresh day in spring. */
+		air(g, v) {
+			sky(g, v.w, v.hz + 10, ['#a8d878', '#cdea9c', '#eaf6c4', '#fafbe2']);
+			fair(g, v);
+		},
+		/** The land behind the lake. */
+		far(g, v) {
+			distant(
+				g,
+				v,
+				{ tones: ['#94c48c', '#a8d298', '#bfe0a8', '#d2ebb4'], fog: '#e2f2bc', mist: 0.9 },
+				74,
+				12
+			);
+			shoreTops(g, v, {
+				tones: ['#2a6a4c', '#3c8a50', '#68ad54', '#9fd066'],
+				fog: '#d6ebb0',
+				mist: 0.55,
+				steep: 1,
+				rough: 0.8
+			});
+		},
+		/** The far side of the lake. */
+		shore(g, v, y) {
+			spruces(g, v, y, ['#1d5540', '#2c744c', '#4c9850', '#8fc65c']);
+			boathouse(g, v.w * 0.74, y + 2, 30);
+		},
+		water: ['#cdeaa6', '#57ad86', '#26806f', '#165c58'],
+		dark: '#0e4a48',
+		plants: true
+	},
+	mountain: {
+		side: -1,
+		/** A cool morning. */
+		air(g, v) {
+			sky(g, v.w, v.hz + 10, ['#6f8fe8', '#a3aaf0', '#dcbfe8', '#ffd9cf']);
+			sun(g, v.w * 0.2, v.hz - 70, 26, '#fff6e6', '#ffe0c4');
+			streaks(g, v.w, v.sky * 0.6, v.hz - 60, '#ffe6ea', 5, 9);
+		},
+		/** High mountains with snow. */
+		far(g, v) {
+			distant(
+				g,
+				v,
+				{ tones: ['#9a9be0', '#aeaae8', '#c8b9ec', '#e2c8ea'], fog: '#e6c8e6', mist: 0.9 },
+				96,
+				5
+			);
+			shoreTops(g, v, {
+				tones: ['#33357f', '#4a4a9f', '#7a6cc0', '#c793c8'],
+				snow: ['#b5b2ea', '#fff3ef'],
+				line: 0.4,
+				fog: '#cfb2e2',
+				mist: 0.5
+			});
+		},
+		/** The woods at their feet. */
+		shore(g, v, y) {
+			spruces(g, v, y, ['#23285f', '#33397a', '#4f52a0', '#8c77bf']);
 			house(g, v.w * 0.76, y + 2, 24, {
 				wall: '#d7a9b8',
 				side: '#5d4a92',
@@ -955,27 +993,88 @@ const rowPlace = (kind) => (v) => {
 				dark: '#2a2862',
 				pane: '#ffe08a'
 			});
+		},
+		water: ['#e0bfe0', '#7f8fdc', '#3f5cba', '#2a3f94'],
+		dark: '#1c2c72'
 	}
-	g = s.next(0.7);
+};
+/** The sun, the clouds and the birds of a fair day. */
+function fair(g, v) {
+	sun(g, v.w * 0.3, v.sky + 26, 27, '#fffef0', '#fffbd2');
+	cloud(g, v.w * 0.78, v.sky + (v.hz - v.sky) * 0.24, 82, '#ffffff', '#cfe9dc', 4);
+	cloud(g, v.w * 0.08, v.sky + (v.hz - v.sky) * 0.44, 60, '#ffffff', '#cfe9dc', 9);
+	birdsAt(g, v, v.w * 0.62, '#3f7f78');
+}
+/** Broad trees and grass along the water. */
+function meadowBank(g, v, y, tones = LEAVES) {
+	wood(g, { y: () => y - 4, gap: 15, low: 22, high: 42, tones, kind: oak, seed: 5, deep: 3 });
+	grass(g, {
+		y: () => y + 2,
+		low: 3,
+		high: 8,
+		colors: ['#8fd163', '#479f4c', '#c4ec86'],
+		count: v.w,
+		seed: 4,
+		wide: 0.9
+	});
+}
+/** Pines along the water, with an open place for a house. */
+function spruces(g, v, y, tones) {
+	wood(g, {
+		y: () => y,
+		gap: 11,
+		low: 18,
+		high: 44,
+		tones,
+		seed: 6,
+		deep: 3,
+		free: (x) => Math.abs(x - v.w * 0.77) > 30
+	});
+}
+/** A rowing water; `look` is one of ROWS, or the water of a goal. */
+const rowing = (v, look) => {
+	const s = sheets(v, look.side ?? 1);
+	look.air(s.next(0), v);
+	look.far(s.next(0.06), v);
+	const y = v.hz + 6;
+	look.shore(s.next(0.24), v, y);
+	let g = s.next(0.7);
 	v.seen = s.list;
 	water(g, v, { top: y + 2, foot: v.h + 2, colors: look.water, mirror: 0.55, seed: 7 });
-	if (kind === 'river') art(g, v.w * 0.24, lerp(y, v.base, 0.34), 0.5, P.duck());
+	look.afloat?.(g, v, y);
 	buoy(g, v.w * 0.1, lerp(y, v.base, 0.5), 6);
 	buoy(g, v.w * 0.93, lerp(y, v.base, 0.5), 6);
 	s.road = s.list.length;
 	g = s.next(1);
-	near(g, v, { dark: look.dark, plants: kind !== 'mountain' });
+	near(g, v, { dark: look.dark, plants: !!look.plants });
 	return s;
 };
 
 const waterPlaces = {
-	swim: pool,
-	swimmedium: (v) => lake(v, false),
-	swimhard: (v) => lake(v, true),
-	row: rowPlace('river'),
-	rowmedium: rowPlace('lake'),
-	rowhard: rowPlace('mountain')
+	swim: (v) => pool(v),
+	swimmedium: (v) => lake(v, LAKES.green),
+	swimhard: (v) => lake(v, LAKES.sea),
+	row: (v) => rowing(v, ROWS.river),
+	rowmedium: (v) => rowing(v, ROWS.lake),
+	rowhard: (v) => rowing(v, ROWS.mountain)
 };
 
 /** Everything other drawings take from here. */
-export const SHORES = { sail, waterPlaces };
+export const SHORES = {
+	LAKES,
+	sail,
+	tower,
+	buoy,
+	distant,
+	shoreTops,
+	climbing,
+	firs,
+	cottage,
+	headland,
+	meadowBank,
+	willow,
+	pool,
+	lake,
+	rowing,
+	waterPlaces
+};

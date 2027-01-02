@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The places of the goals, as far as the moving road and the season need them: the sky, the far
+// The places of the goals, as far as the moving road needs them: the sky, the far
 // land, the colors of the hills and what stands on them.
 //
 // `far` draws the land behind the hills for { w, h, y, u }: y is its top and u how large things are.

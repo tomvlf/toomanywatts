@@ -1,19 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-// The six goals of the water sports as far as the moving road, the season and the races need them: the
-// sky, the far shore, the colors of the water and what floats on it. They answer the same questions as
-// GOALS, so the Coach road and season.js draw them too. Where a ride has hills, the water has low swells; the
-// road is a lane, a milestone is a buoy, and what stands beside it stands on an island or a quay.
+// The six goals of the water sports as far as the moving road needs them: the sky, the far shore, the
+// colors of the water and what floats on it. They answer the same questions as GOALS. Where a ride has
+// hills, the water has low swells; a milestone is a buoy, and what stands beside it stands on an island
+// or a quay.
 // Load after waters.js.
 // Copied from docs/prototypes/home/../water/goals.js by proposals/your-rider-in-the-whole-app/port.mjs.
 import { D } from './draw.js';
 import { F } from './figures.js';
 import { P } from './places.js';
 import { L } from './lands.js';
-import { W } from './swimmers.js';
 import { WATERS } from './waters.js';
 export const WATERGOALS = (() => {
 	const { fill, line, dice, n } = D;
-	const { range, group, cloud, birds, pines, trees, circle, box, clamp } = P;
+	const { range, group, cloud, birds, pines, trees, circle, box } = P;
 	const { dot, leaf, inside } = F;
 
 	/* ---- pieces that several places share ---- */
@@ -726,84 +725,5 @@ export const WATERGOALS = (() => {
 	};
 	const ALL = { swim1500, open3, open5, row2000, head, rowhalf };
 
-	/* ---- the season as one long swell ---- */
-	/**
-	 * The water of a season, asked by SEASON.land: `layers` are the three bands, `points` the crest,
-	 * `done` up to where it is behind you and `me` where you are.
-	 */
-	const season = (look, { w, h, layers, points, done = null, me = null, who = 'man' }) => {
-		const u = h < 220 ? 0.62 : w > 600 ? 1.35 : 1;
-		const y = L.heightOf(points);
-		const swim = look.sport === 'swim';
-		const [[sx], [gx, gy]] = [points[0], points[points.length - 1]];
-		const whole = [[-12, points[0][1]], ...points, [w + 12, gy]];
-		/** A line along the crest, `down` lower. */
-		const track = (list, down = 0) =>
-			`M${list.map(([a, b]) => `${n(a)} ${n(b + down)}`).join('L')}`;
-		const behind = done === null ? [] : whole.slice(0, done + 2);
-		const k = (swim ? 0.3 : 0.27) * u;
-		const x = clamp(me === null ? sx + 60 * u : points[me][0], 84 * k * 1.3, w - 84 * k * 1.3);
-		const half = 50 * k;
-		const tilt = (Math.atan2(y(x + half) - y(x - half), half * 2) * 180) / Math.PI;
-		const roll = dice(12);
-		/** What floats on the crest. */
-		const props = [
-			[0.34, 0],
-			[0.64, 1]
-		]
-			.map(([share, i]) => {
-				const { art, size } = look.extras[i % look.extras.length];
-				const px = w * share;
-				return group(px, n(y(px) + 2 * u), n(size * 0.4 * u), art());
-			})
-			.join('');
-		/** Lines in the water that follow the crest. */
-		const flow = range(4, (i) => {
-			let art = '';
-			for (let at = roll() * 40; at < w; at += (50 + roll() * 60) * u)
-				art += L.along((p) => y(p) + (11 + i * 10) * u, at, at + (18 + roll() * 30) * u, 5);
-			return art;
-		}).join('');
-		return (
-			props +
-			fill(layers[0], look.ground[0]) +
-			line(flow, look.rim, 1.3 * u, 'opacity=".55"') +
-			fill(layers[1], look.ground[1]) +
-			(swim
-				? fill(
-						range(14, (i) =>
-							WATERS.fish(
-								w * 0.52 + ((i % 5) * 13 + Math.floor(i / 5) * 7) * u,
-								h - (30 - Math.floor(i / 5) * 8 - ((i * 5) % 4)) * u,
-								0.8 * u
-							)
-						).join(''),
-						look.rim,
-						'opacity=".5"'
-					)
-				: line(
-						range(
-							16,
-							() => `M${n(roll() * w)} ${n(h - (8 + roll() * 30) * u)}h${n((8 + roll() * 16) * u)}`
-						).join(''),
-						look.rim,
-						1.3 * u,
-						'opacity=".4"'
-					)) +
-			fill(layers[2], look.ground[2]) +
-			line(track(whole), look.road.edge, 5 * u) +
-			(behind.length > 1 ? line(track(behind), look.old.line, 5 * u) : '') +
-			line(track(whole), '#fff', 1.6 * u, `stroke-dasharray="${n(0.1)} ${n(8 * u)}"`) +
-			group(gx - 20 * u, gy + 2 * u, 0.42 * u, look.finish()) +
-			`<g data-is="me" transform="translate(${n(x)} ${n(y(x))}) rotate(${n(tilt)}) scale(${Math.round(k * 1000) / 1000})">${
-				swim
-					? `<g transform="translate(-6 -5)">${W.swimmer('easy', who)}${WATERS.splash(-86, 1, 12, 3)}</g>`
-					: `<g transform="translate(-60 -24)">${W.rower('drive', who, { long: 360 })}</g>`
-			}</g>` +
-			// The surface runs over who is in it.
-			(swim ? line(track(whole, 0.6 * u), look.road.edge, 1.8 * u) : '')
-		);
-	};
-	for (const look of Object.values(ALL)) Object.assign(look, { season: (f) => season(look, f) });
 	return ALL;
 })();

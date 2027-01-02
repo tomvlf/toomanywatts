@@ -6,8 +6,7 @@
  */
 
 import type { GoalTemplate, PlanningMode } from '../../application/dto';
-import type { PosterName } from '$lib/ui/art/posters.js';
-import type { WaterGoal } from '$lib/ui/art/water-load';
+import type { GoalName } from '$lib/ui/art/goal-names';
 import type { Paint } from '$lib/ui/poster/shapes';
 import { messages } from '../messages';
 
@@ -34,8 +33,8 @@ export type PosterId =
 
 /** What is known about one poster's drawing. */
 type Poster = Readonly<{
-	/** The start of this poster's `--poster-*` tokens, and the name its drawing knows. */
-	palette: PosterName | WaterGoal;
+	/** The start of this poster's `--poster-*` tokens, and the name of its land. */
+	palette: GoalName;
 }>;
 
 /** Adding a goal takes its art, a landscape and its colors; a test asks for all of them. */

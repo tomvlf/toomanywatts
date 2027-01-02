@@ -660,6 +660,7 @@
 					{#each goals as item (item.id)}
 						<PosterTile
 							art={item.art}
+							{who}
 							name={item.name}
 							note={item.size}
 							pressed={item.id === goalId}

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { GoalSport } from './goal-names';
+
 /** Every landscape that exists: a kind of day, or an all-out effort in the Library. */
 export type PlaceName =
 	| 'hard'
@@ -54,4 +56,13 @@ export const VIEW: Readonly<{
 	roadOf: (v: Pick<SceneView, 'base' | 'cx' | 'slope' | 'roll' | 'w'>) => (x: number) => number;
 	/** The foot and the size of a milestone beside the road, or of a buoy on the water. */
 	stoneAt: (v: SceneView, x: number, water: boolean) => Readonly<{ y: number; s: number }>;
+	/** How large things are in the picture of a season, and you in it, in pixels for one cm. */
+	seasonOf: (
+		picture: Readonly<{ w: number; h: number; sport?: GoalSport }>
+	) => Readonly<{ size: number; k: number }>;
+	/** Where you stand on the line of a season at `x`, with both wheels on the road. */
+	onSeason: (
+		y: (x: number) => number,
+		you: Readonly<{ x: number; k: number; sport: GoalSport }>
+	) => Readonly<{ k: number; cx: number; base: number; slope: number }>;
 }>;

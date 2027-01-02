@@ -3,17 +3,15 @@
 	import { untrack } from 'svelte';
 	import type { SetupSeason } from '../../application/dto';
 	import { hours } from '$lib/shared-kernel/format';
-	import Drawing from '$lib/ui/art/Drawing.svelte';
-	import { SEASON } from '$lib/ui/art/season.js';
-	import { goalLand } from './goal-land.svelte';
+	import SeasonLand from './SeasonLand.svelte';
 	import { tone, type PosterId } from './poster';
-	import { POINTS, between, outline, phaseSpans, ridge, sketch } from './ridge';
+	import { POINTS, SKETCH_WEEKS, between, outline, phaseSpans, ridge, sketch } from './ridge';
 	import { paint } from '$lib/ui/poster/shapes';
 	import { messages } from '../messages';
 
 	/**
 	 * The chosen poster as a landscape, with the season as its front hill: scheduled minutes per
-	 * week, on a scale that ends at what the goal asks for. Without a season the hill is a dotted
+	 * week, on a scale that ends at what the goal asks for. Without a season the hill is a
 	 * sketch that carries no data. The same numbers are in the season table below the setup.
 	 */
 	let {
@@ -49,10 +47,6 @@
 	/** The widths of the two labels, in pixels. */
 	let pills = $state<Record<'peak' | 'goal', number>>({ peak: 0, goal: 0 });
 
-	/** The land of this goal; null while its water drawing is on its way. */
-	const goalsLand = goalLand(() => art);
-	/** The same land, as the drawings take it. */
-	const look = $derived(goalsLand.look);
 	/** The outline the hill moves to. */
 	const target = $derived(
 		season
@@ -90,26 +84,10 @@
 	const ready = $derived(w > 0 && h > 0);
 	/** The empty space at both sides, in pixels. */
 	const pad = $derived(Math.max(22, w * 0.035));
-	/** Where the hill stands in the picture. */
+	/** Where the hill stands in the picture now. */
 	const place = $derived(ridge(shape, w, h, title, overlap, pad));
-	/** The sky and the far land: drawn once for each size, the hill moves in front of it. */
-	const backdrop = $derived(
-		ready && look && !look.season ? SEASON.back(look, { w, h, high: place.high, title }) : ''
-	);
-	/** The hill with its road, the finish and you at the start. */
-	const hill = $derived(
-		ready && look
-			? SEASON.land(look, {
-					w,
-					h,
-					layers: place.layers,
-					points: place.ys.map((y, i) => [place.x(i), y] as const),
-					who,
-					water: 1
-				})
-			: ''
-	);
-
+	/** Where it will stand. */
+	const goingTo = $derived(ridge(target, w, h, title, overlap, pad));
 	/** A week's place along the hill, where 0.5 is halfway between week one and week two. */
 	const along = (week: number) =>
 		Math.round(((week + 1) / ((season?.weeks.length ?? 0) + 1)) * (POINTS - 1));
@@ -138,9 +116,11 @@
 				: m.a_week(hours(season.peak.minutes))
 			: null
 	);
-	/** Centered over the peak, but beside the goal's marker rather than over it. */
-	const inside = (x: number, width: number) =>
-		Math.max(12, Math.min(place.x(POINTS - 1) - 64 - width, x - width / 2));
+	/** Centered over the peak, but beside the finish and the hours of the goal above it. */
+	const inside = (x: number, width: number) => {
+		const free = Math.min(place.x(POINTS - 1) - 64, short ? w - 20 - pills.goal : w);
+		return Math.max(12, Math.min(free - width, x - width / 2));
+	};
 	/** What the picture shows, for people who hear the page. */
 	const label = $derived(
 		season?.peak
@@ -151,8 +131,17 @@
 
 <div class="scene" bind:clientWidth={w} bind:clientHeight={h}>
 	{#if ready}
-		<Drawing art={backdrop} box={[0, 0, w, h]} class="layer" />
-		<Drawing art={hill} box={[0, 0, w, h]} class="layer" />
+		<SeasonLand
+			{art}
+			{w}
+			{h}
+			{title}
+			{pad}
+			place={goingTo}
+			ys={place.ys}
+			weeks={season?.weeks.length ?? SKETCH_WEEKS}
+			{who}
+		/>
 		<svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label}>
 			{#if short}
 				<path
@@ -182,8 +171,8 @@
 			<span
 				class="pill"
 				bind:clientWidth={pills.goal}
-				style:left="12px"
-				style:top={`${place.high - 15}px`}
+				style:right="12px"
+				style:top={`${place.high - 34}px`}
 			>
 				{m.goal_hours(hours(wanted!))}
 			</span>
@@ -207,8 +196,7 @@
 		inset: 0;
 		overflow: hidden;
 	}
-	svg,
-	.scene :global(.layer) {
+	svg {
 		position: absolute;
 		inset: 0;
 		width: 100%;

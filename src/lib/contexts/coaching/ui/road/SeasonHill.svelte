@@ -1,9 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { POINTS, outline, ridge, phaseSpans } from '../posters/ridge';
-	import Drawing from '$lib/ui/art/Drawing.svelte';
-	import { SEASON } from '$lib/ui/art/season.js';
-	import { goalLand } from '../posters/goal-land.svelte';
+	import SeasonLand from '../posters/SeasonLand.svelte';
 	import type { PosterId } from '../posters/poster';
 	import type { RoadWeek } from '../../application/queries/coach-road';
 	import { messages } from '../messages';
@@ -23,7 +21,7 @@
 	}: {
 		/** The poster of the goal. */
 		art: PosterId;
-		/** The plan's sport: you run or ride over the hill. */
+		/** The plan's first sport, for a goal that can be both, such as "Get fitter". */
 		sport: string;
 		/** The weeks of the plan. */
 		weeks: readonly RoadWeek[];
@@ -45,17 +43,15 @@
 	let w = $state(0);
 	/** Its height, in pixels. */
 	let h = $state(0);
-	/** The land of this goal; null while its water drawing is on its way. */
-	const goalsLand = goalLand(() => art);
-	/** The same land, as the drawings take it. */
-	const look = $derived(goalsLand.look);
 
 	/** The planned minutes of each week. */
 	const minutes = $derived(weeks.map((wk) => wk.minutes));
 	/** The minutes a week at the top of the hill. */
 	const top = $derived(Math.max(goalAsks ?? 0, ...minutes, 300));
+	/** How far a height spreads to both sides, in points: the small hill has gentle slopes. */
+	const SPREAD = 7;
 	/** The height at each point. */
-	const heights = $derived(outline(minutes, top));
+	const heights = $derived(outline(minutes, top, SPREAD));
 
 	/** True once the size is known. */
 	const ready = $derived(w > 0 && h > 0);
@@ -67,25 +63,6 @@
 	const upTo = $derived(
 		current !== null ? Math.round(((current + 1) / (weeks.length + 1)) * (POINTS - 1)) : 0
 	);
-	/** The land, the hill and you on it. */
-	const drawing = $derived.by(() => {
-		if (!ready || !look) return '';
-		const points = place.ys.map((y, i) => [place.x(i), y] as const);
-		return (
-			(look.season ? '' : SEASON.back(look, { w, h, high: place.high })) +
-			SEASON.land(look, {
-				w,
-				h,
-				layers: place.layers,
-				points,
-				done: upTo || null,
-				me,
-				who,
-				run: sport === 'run'
-			})
-		);
-	});
-
 	/** The parts of the season, with the place of their names. */
 	const phases = $derived(
 		phaseSpans(weeks).map((span) => ({
@@ -99,7 +76,18 @@
 
 <div class="hill" bind:this={host} bind:clientWidth={w} bind:clientHeight={h}>
 	{#if ready}
-		<Drawing art={drawing} box={[0, 0, w, h]} class="layer" />
+		<SeasonLand
+			{art}
+			{sport}
+			{w}
+			{h}
+			{pad}
+			{place}
+			weeks={weeks.length}
+			done={upTo || null}
+			{me}
+			{who}
+		/>
 		<svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={m.season_climb_aria}>
 			{#each phases as phase (phase.from)}
 				{#if phase.edge > 0 && phase.share * (w - pad * 2) > phase.name.length * 8 + 8}
@@ -120,8 +108,7 @@
 		overflow: hidden;
 		background: var(--poster-sky, var(--color-surface-sunken));
 	}
-	svg,
-	.hill :global(.layer) {
+	svg {
 		position: absolute;
 		inset: 0;
 		width: 100%;

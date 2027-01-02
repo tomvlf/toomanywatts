@@ -5,7 +5,6 @@
 
 import type { PlanPreviewWeek } from '../../application/dto';
 import { phaseTitle } from '../season-chart';
-import { n } from '$lib/ui/poster/shapes';
 
 /** Points along the season's outline; enough for smooth slopes on the widest screen. */
 export const POINTS = 160;
@@ -45,9 +44,12 @@ export function outline(minutes: readonly number[], top: number, reach = 3): num
 	return soften(line, reach);
 }
 
-/** A rising outline shown before there is a plan. It carries no data and is drawn dotted. */
-export const sketch = (): number[] =>
-	outline([0.34, 0.46, 0.4, 0.58, 0.68, 0.6, 0.84, 1, 0.94, 0.6], 1);
+/** The heights of a season before there is a plan. */
+const SKETCH = [0.34, 0.46, 0.4, 0.58, 0.68, 0.6, 0.84, 1, 0.94, 0.6];
+/** How many weeks that sketch has. */
+export const SKETCH_WEEKS = SKETCH.length;
+/** A rising outline shown before there is a plan. It carries no data. */
+export const sketch = (): number[] => outline(SKETCH, 1);
 
 /** Ease from one outline to another; `t` runs from 0 to 1. */
 export function between(from: readonly number[], to: readonly number[], t: number): number[] {
@@ -67,10 +69,6 @@ export type Ridge = Readonly<{
 	low: number;
 	/** Point index of the highest place. */
 	peak: number;
-	/** The road, and the ground's three layers from front face to foot. */
-	road: string;
-	/** The three layers of ground. */
-	layers: readonly [string, string, string];
 }>;
 
 /** Room for the phase names under the season, and for the hours label above it. */
@@ -96,24 +94,24 @@ export function ridge(
 	/** The place from left to right of a point. */
 	const x = (index: number) => pad + (index / (POINTS - 1)) * (w - pad * 2);
 	const ys = outlineHeights.map((value) => zero - value * room);
-	const middle = soften(ys, 7).map((y, i) => Math.max(ys[i]! + 14, y + (low - y) * 0.36));
-	const deep = soften(ys, 16).map((y, i) =>
-		Math.max(middle[i]! + 8, Math.min(low - 34, y + (low - y) * 0.7))
-	);
-	/** Writes points down as a line. */
-	const line = (points: readonly number[]) => points.map((y, i) => `L${n(x(i))} ${n(y)}`).join('');
-	/** Writes points down as a hill, filled to the bottom. */
-	const band = (points: readonly number[]) =>
-		`M-9 ${n(h + 9)}V${n(points[0]!)}${line(points)}L${n(w + 9)} ${n(points.at(-1)!)}V${n(h + 9)}z`;
 	return {
 		x,
 		ys,
 		high: zero - room,
 		low,
-		peak: outlineHeights.indexOf(Math.max(...outlineHeights)),
-		road: `M0 ${n(ys[0]!)}${line(ys)}`,
-		layers: [band(ys), band(middle), band(deep)]
+		peak: outlineHeights.indexOf(Math.max(...outlineHeights))
 	};
+}
+
+/**
+ * How high the hill is at `x` pixels from the left of a picture of `w` pixels: `ys` are its points, and
+ * it is flat for `pad` pixels at both sides.
+ */
+export function heightAt(ys: readonly number[], x: number, w: number, pad: number): number {
+	const share = Math.min(1, Math.max(0, (x - pad) / (w - pad * 2)));
+	const at = share * (ys.length - 1);
+	const i = Math.min(ys.length - 2, Math.floor(at));
+	return ys[i]! + (ys[i + 1]! - ys[i]!) * (at - i);
 }
 
 /** One stretch of the season under one name. */

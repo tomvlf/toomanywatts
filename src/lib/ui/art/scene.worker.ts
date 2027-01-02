@@ -3,12 +3,16 @@
  * @file Paints whole landscapes away from the page, because one takes longer than a page may wait. It
  * knows nothing about the athlete: only the name of a place, sizes, and the address of a picture.
  */
+import { GOALSCENE, type CardScene } from './goal-scene.js';
+import { GOALSEASON, type SeasonScene } from './goal-season.js';
 import { SCENE, type DayScene, type HedgeScene, type MiniScene, type SlideScene } from './scene.js';
 import type { TimeScene } from './time.js';
 
 /** What the page asks for. */
 export type SceneAsks =
 	| Readonly<{ id: number; kind: 'day'; scene: DayScene; bike: string | null }>
+	| Readonly<{ id: number; kind: 'card'; scene: CardScene; you: string }>
+	| Readonly<{ id: number; kind: 'season'; scene: SeasonScene }>
 	| Readonly<{ id: number; kind: 'hedge'; scene: HedgeScene }>
 	| Readonly<{ id: number; kind: 'mini'; scene: MiniScene }>
 	| Readonly<{ id: number; kind: 'slide'; scene: SlideScene }>
@@ -28,6 +32,8 @@ async function read(url: string): Promise<ImageBitmap | null> {
 
 /** Paints what is asked. */
 async function paint(ask: SceneAsks): Promise<OffscreenCanvas[]> {
+	if (ask.kind === 'card') return [GOALSCENE.card(ask.scene, await read(ask.you))];
+	if (ask.kind === 'season') return GOALSEASON.paint(ask.scene);
 	if (ask.kind === 'hedge') return [SCENE.hedge(ask.scene)];
 	if (ask.kind === 'mini') return [SCENE.mini(ask.scene)];
 	if (ask.kind === 'slide') return SCENE.slide(ask.scene);
