@@ -119,47 +119,45 @@ describe.each(sizes)('on a %s picture', (name, size) => {
 		}
 	});
 
-	it('paints every land and everyone in it', () => {
+	it.each(SPORTS)('paints every land of %s and everyone in it', (sport) => {
 		const you = sheet(1520, 1272);
-		for (const sport of SPORTS) {
-			fakeOffscreen();
-			/** Paints a land, and answers with sheets of its size. */
-			const layersOf = (scene: TimeScene) => {
-				const layers = SCENE.time(scene);
-				expect(layers.length).toBeGreaterThan(0);
-				for (const { width, height } of layers) {
-					expect(width).toBe(size.w);
-					expect(height).toBeGreaterThan(0);
-				}
-				return layers.map(({ width, height }) => sheet(width, height));
-			};
-			const { ctx, calls } = fakeCanvas();
-			const rows = numbers(sport, size);
-			TIME.paintNumbers(ctx, rows, { layers: layersOf(rows.scene), then: you, now: you });
-			for (const id of ids(sport)) {
-				const stage = TIME.course({ ...size, sport, name: id });
-				const people = (['then', 'now'] as const).map((who) => ({
-					at: stage.place(who, 1),
-					picture: you,
-					other: who === 'then'
-				}));
-				const layers = layersOf(stage.scene);
-				TIME.paintCourse(ctx, stage, { layers, people });
-				TIME.paintCourse(ctx, stage, { layers, people, phase: 1.4 });
+		fakeOffscreen();
+		/** Paints a land, and answers with sheets of its size. */
+		const layersOf = (scene: TimeScene) => {
+			const layers = SCENE.time(scene);
+			expect(layers.length).toBeGreaterThan(0);
+			for (const { width, height } of layers) {
+				expect(width).toBe(size.w);
+				expect(height).toBeGreaterThan(0);
 			}
-			const hill = power(sport, size);
-			const layers = layersOf(hill.scene);
-			TIME.paintPower(ctx, hill, { layers, picture: you, then: null, x: 200 });
-			const lower = hill.scene.now.map((y) => y + 20);
-			TIME.paintPower(ctx, hill, { layers, picture: you, then: lower, x: 200 });
-			const wall = TIME.bottles({ ...size, sport });
-			TIME.paintBottles(ctx, wall, {
-				layers: layersOf(wall.scene),
-				then: { high: 0.5, full: 0.4 },
-				now: { high: 1, full: 0.6 }
-			});
-			const numbersIn = calls.flatMap(({ args }) => args).filter((arg) => typeof arg === 'number');
-			expect(numbersIn.every(Number.isFinite)).toBe(true);
+			return layers.map(({ width, height }) => sheet(width, height));
+		};
+		const { ctx, calls } = fakeCanvas();
+		const rows = numbers(sport, size);
+		TIME.paintNumbers(ctx, rows, { layers: layersOf(rows.scene), then: you, now: you });
+		for (const id of ids(sport)) {
+			const stage = TIME.course({ ...size, sport, name: id });
+			const people = (['then', 'now'] as const).map((who) => ({
+				at: stage.place(who, 1),
+				picture: you,
+				other: who === 'then'
+			}));
+			const layers = layersOf(stage.scene);
+			TIME.paintCourse(ctx, stage, { layers, people });
+			TIME.paintCourse(ctx, stage, { layers, people, phase: 1.4 });
 		}
+		const hill = power(sport, size);
+		const layers = layersOf(hill.scene);
+		TIME.paintPower(ctx, hill, { layers, picture: you, then: null, x: 200 });
+		const lower = hill.scene.now.map((y) => y + 20);
+		TIME.paintPower(ctx, hill, { layers, picture: you, then: lower, x: 200 });
+		const wall = TIME.bottles({ ...size, sport });
+		TIME.paintBottles(ctx, wall, {
+			layers: layersOf(wall.scene),
+			then: { high: 0.5, full: 0.4 },
+			now: { high: 1, full: 0.6 }
+		});
+		const numbersIn = calls.flatMap(({ args }) => args).filter((arg) => typeof arg === 'number');
+		expect(numbersIn.every(Number.isFinite)).toBe(true);
 	});
 });

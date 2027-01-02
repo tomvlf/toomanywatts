@@ -182,15 +182,17 @@ describe('the land of a workout', () => {
 		expect(VIEW.peaksOf([])).toEqual([]);
 	});
 
-	it.each(Object.entries(SIZES))('paints every kind of day in three layers: %s', (_, size) => {
-		for (const [i, kind] of KINDS.entries()) {
-			fakeOffscreen();
-			// Each kind has another state, so all are seen without painting everything five times.
-			const { scene } = HOME.stage(look(kind, STATES[i % 5]), size);
-			const made = SCENE.day(scene, sheet(760, 848));
-			expect(made).toHaveLength(3);
-			for (const layer of made) expect(layer.height).toBeLessThanOrEqual(Math.round(scene.high));
-		}
+	it.each(
+		Object.entries(SIZES).flatMap(([name, size]) =>
+			KINDS.map((kind, i) => ({ name, size, kind, i }))
+		)
+	)('paints a day of $kind in three layers: $name', ({ size, kind, i }) => {
+		fakeOffscreen();
+		// Each kind has another state, so all are seen without painting everything five times.
+		const { scene } = HOME.stage(look(kind, STATES[i % 5]), size);
+		const made = SCENE.day(scene, sheet(760, 848));
+		expect(made).toHaveLength(3);
+		for (const layer of made) expect(layer.height).toBeLessThanOrEqual(Math.round(scene.high));
 	});
 
 	it('closes the road on land and on the water, and puts flags on the tops', () => {

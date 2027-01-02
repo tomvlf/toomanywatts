@@ -51,32 +51,35 @@ describe('the land of the Library', () => {
 			}
 	});
 
-	it.each(Object.entries(SIZES))(
-		'paints every sport and effort, still and sliding: %s',
-		(_, size) => {
-			for (const sport of SPORTS)
-				for (const effort of EFFORTS) {
-					fakeOffscreen();
-					const stage = LIBRARY.stage(sport, effort, size);
-					const [back, front] = SCENE.slide(stage.scene);
-					expect([back!.width, back!.height]).toEqual([size.w, size.h + 24]);
-					expect(front!.height).toBeLessThan(back!.height);
-					const { ctx, calls } = fakeCanvas();
-					const layers = [sheet(size.w, size.h + 24), sheet(size.w, 90)];
-					const more = {
-						layers,
-						picture: sheet(1520, 1272),
-						labels: ['1 h', '2 h', '3 h'],
-						x: 200
-					};
-					LIBRARY.paint(ctx, stage, more);
-					LIBRARY.paint(ctx, stage, { ...more, phase: 3.4 });
-					expect(
-						calls.filter(({ name }) => name === 'fillText').map(({ args }) => args[0])
-					).toEqual(['1 h', '2 h', '3 h', '1 h', '2 h', '3 h']);
-				}
+	it.each(
+		Object.entries(SIZES).flatMap(([name, size]) => SPORTS.map((sport) => ({ name, size, sport })))
+	)('paints every effort of $sport, still and sliding: $name', ({ size, sport }) => {
+		for (const effort of EFFORTS) {
+			fakeOffscreen();
+			const stage = LIBRARY.stage(sport, effort, size);
+			const [back, front] = SCENE.slide(stage.scene);
+			expect([back!.width, back!.height]).toEqual([size.w, size.h + 24]);
+			expect(front!.height).toBeLessThan(back!.height);
+			const { ctx, calls } = fakeCanvas();
+			const layers = [sheet(size.w, size.h + 24), sheet(size.w, 90)];
+			const more = {
+				layers,
+				picture: sheet(1520, 1272),
+				labels: ['1 h', '2 h', '3 h'],
+				x: 200
+			};
+			LIBRARY.paint(ctx, stage, more);
+			LIBRARY.paint(ctx, stage, { ...more, phase: 3.4 });
+			expect(calls.filter(({ name }) => name === 'fillText').map(({ args }) => args[0])).toEqual([
+				'1 h',
+				'2 h',
+				'3 h',
+				'1 h',
+				'2 h',
+				'3 h'
+			]);
 		}
-	);
+	});
 
 	it('colors the water of an all-out effort, which shares its place with a hard one', () => {
 		const painted = (effort: LibraryEffort) => {
