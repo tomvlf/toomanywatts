@@ -8,7 +8,7 @@ Requested 2027-01-01: two new sports, complete, with coach and pictures.
 | Pictures        | Phase 4 done: style approved 2027-01-01, every page drawn as a prototype  |
 | App             | Built, all phases. Live rowing is not tried on a real machine             |
 | Code read on    | `main` @ `abfc57f0` (2027-01-01)                                          |
-| Still to decide | The minutes of the six goals (phase 6): built in as starting numbers      |
+| Goal minutes    | Approved by the owner on 2027-01-02, as built in                          |
 | Not tried yet   | Real watch files, a phone in a pool bag, the Android app                  |
 | Cannot be tried | Live rowing: there is no rowing machine. Phase 7 stays marked "not tried" |
 
