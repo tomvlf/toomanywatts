@@ -80,3 +80,52 @@ export function fillPress(press: Press) {
 		}))
 	);
 }
+
+/**
+ * Lets a worker's drawing make its own canvases, as `OffscreenCanvas` does. Every canvas has its own
+ * size; what is painted on any of them lands in the one list `calls`.
+ */
+export function fakeOffscreen() {
+	const { ctx, calls } = fakeCanvas();
+	vi.stubGlobal(
+		'ImageData',
+		class {
+			data: Uint8ClampedArray;
+			constructor(
+				public width: number,
+				public height: number
+			) {
+				if (!(width >= 1 && height >= 1)) throw new Error(`ImageData: ${width} by ${height}`);
+				this.data = new Uint8ClampedArray(width * height * 4);
+			}
+		}
+	);
+	vi.stubGlobal(
+		'OffscreenCanvas',
+		class {
+			constructor(
+				public width: number,
+				public height: number
+			) {
+				check('OffscreenCanvas', width);
+				check('OffscreenCanvas', height);
+				if (width < 1 || height < 1) throw new Error(`OffscreenCanvas: ${width} by ${height}`);
+			}
+			/** The tools to paint on this canvas. */
+			getContext() {
+				return new Proxy(ctx, {
+					get: (target, name: string) => {
+						if (name === 'canvas') return this;
+						// Half of every canvas is empty, from the top.
+						if (name === 'getImageData')
+							return (_x: number, _y: number, w: number, h: number) => ({
+								data: new Uint8ClampedArray(w * h * 4).fill(255, 4 * w * Math.floor(h / 2))
+							});
+						return Reflect.get(target, name);
+					}
+				});
+			}
+		}
+	);
+	return { calls };
+}

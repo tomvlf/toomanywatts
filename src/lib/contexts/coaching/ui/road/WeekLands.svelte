@@ -1,14 +1,12 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!--
 @component
-The week on Home as seven small landscapes: a taller one is a longer day, its hills are the workout, and a
-mark says what became of it. Tapping one shows that day.
+The week on Home as seven small landscapes: each is the place of that day, its mountains are the workout,
+and a mark says what became of it. Tapping one shows that day.
 -->
 <script lang="ts">
-	import Drawing from '$lib/ui/art/Drawing.svelte';
-	import { HOME, type HomeKind, type HomeSteps } from '$lib/ui/art/home.js';
-	import type { WATER } from '$lib/ui/art/water.js';
-	import { waterDrawing, waterKind } from '$lib/ui/art/water-load';
+	import type { HomeKind, HomeSteps } from '$lib/ui/art/home.js';
+	import Mini from '$lib/ui/art/Mini.svelte';
 	import { formatDate } from '$lib/shared-kernel/format';
 	import type { RoadDay } from '../../application/queries/coach-road';
 	import CoachIcon from './CoachIcon.svelte';
@@ -20,7 +18,6 @@ mark says what became of it. Tapping one shows that day.
 		land,
 		chosen,
 		planned = true,
-		room = 56,
 		ontap
 	}: {
 		/** The seven days, Monday first. */
@@ -31,61 +28,16 @@ mark says what became of it. Tapping one shows that day.
 		chosen: number;
 		/** Whether there is a plan: without one an empty day is not called rest. */
 		planned?: boolean;
-		/** The height of the longest day, in pixels. */
-		room?: number;
 		/** Called with the number of the tapped day. */
 		ontap: (day: number) => void;
 	} = $props();
 
 	/** The active locale's words; the layout re-mounts this on a language switch. */
 	const m = messages();
-	/** The water drawing, loaded only when this week has a day on the water. */
-	let waterArt = $state<typeof WATER | null>(null);
-	const sport = $derived.by(() => {
-		for (const day of days) {
-			const own = waterKind(land(day).kind);
-			if (own) return own;
-		}
-		return null;
-	});
-	$effect(() => {
-		let active = true;
-		waterArt = null;
-		if (sport)
-			void waterDrawing(sport, 'home').then((art) => {
-				if (active) waterArt = art;
-			});
-		return () => {
-			active = false;
-		};
-	});
-	/** One day's tile; a water day waits for its own drawing, other days stay on HOME. */
-	const tile = (
-		kind: Exclude<HomeKind, 'new'>,
-		steps: HomeSteps | null,
-		width: number,
-		height: number
-	) =>
-		waterKind(kind)
-			? (waterArt?.tile(kind, steps, width, height) ?? '')
-			: HOME.tile(kind, steps, width, height);
-	/** The height of a day without a workout, in pixels. */
-	const LOW = 22;
 	/** The width of the strip, in pixels. */
 	let w = $state(0);
-	/** The width of one day; the gaps between them take 4 pixels each. */
-	const each = $derived(Math.max(40, Math.round((w - 24) / 7)));
-	/** The minutes of a day: ridden when it is done, else planned. */
-	const minutesOf = (day: RoadDay) => day.session?.minutes ?? day.riddenMinutes ?? 0;
-	/** The minutes of the longest day, and at least an hour. */
-	const most = $derived(Math.max(60, ...days.map(minutesOf)));
-	/** The height of a day, in pixels. */
-	const highOf = (day: RoadDay) =>
-		day.mark === 'goal'
-			? Math.round(room * 0.75)
-			: minutesOf(day)
-				? Math.round(18 + (room - 18) * (minutesOf(day) / most))
-				: LOW;
+	/** The width of the picture of a day; the gaps between the days take 4 pixels each. */
+	const each = $derived(Math.min(46, Math.round((w - 24) / 7) - 6));
 	/** The buttons, to move between them with the arrow keys. */
 	let strip = $state<HTMLElement>();
 	/** Left and right go to the day beside this one. */
@@ -100,7 +52,6 @@ mark says what became of it. Tapping one shows that day.
 
 <div class="week" role="group" aria-label={m.this_week} bind:this={strip} bind:clientWidth={w}>
 	{#each days as day (day.date)}
-		{const high = $derived(highOf(day))}
 		{const { kind, steps } = $derived(land(day))}
 		<button
 			type="button"
@@ -114,9 +65,10 @@ mark says what became of it. Tapping one shows that day.
 			onclick={() => ontap(day.d)}
 			onkeydown={(event) => keydown(event, day.d)}
 		>
-			<i style:height="{high}px">
-				{#if w}
-					<Drawing art={tile(kind, steps, each, high)} box={[0, 0, each, high]} class="land" />
+			<b>{formatDate(day.date, 'weekdayShort')}</b>
+			<i>
+				{#if each > 0}
+					<Mini place={kind} {steps} w={each} h={Math.round(each * 1.25)} class="land" />
 				{/if}
 				{#if day.mark === 'done'}
 					<em><CoachIcon name="check" size={13} /></em>
@@ -126,11 +78,6 @@ mark says what became of it. Tapping one shows that day.
 					<em>?</em>
 				{/if}
 			</i>
-			<b>
-				{day.today
-					? m.today_narrow(formatDate(day.date, 'weekdayShort'))
-					: formatDate(day.date, 'weekdayShort')}
-			</b>
 			<span>{dayTime(day, planned)}</span>
 		</button>
 	{/each}
@@ -149,15 +96,15 @@ mark says what became of it. Tapping one shows that day.
 		display: grid;
 		/* The day keeps its seventh of the width, whatever its words are. */
 		grid-template-columns: minmax(0, 1fr);
-		gap: 0.3rem;
+		justify-items: center;
+		gap: 0.2rem;
 		min-width: 0;
 		min-height: 44px;
-		align-content: end;
-		padding: 0;
+		padding: 0.25rem 0;
 		border: 0;
-		border-radius: 12px;
+		border-radius: 14px;
 		background: none;
-		color: var(--color-muted);
+		color: var(--color-text);
 		/* Seven days share the width, so large text grows only until they would touch. */
 		font-size: min(0.875rem, max(14px, 4vw));
 		font-variant-numeric: tabular-nums;
@@ -165,30 +112,26 @@ mark says what became of it. Tapping one shows that day.
 		text-align: center;
 		cursor: pointer;
 	}
+	.today {
+		background: var(--color-action-soft);
+	}
 	i {
 		position: relative;
 		display: block;
-		margin-bottom: 0.2rem;
-		border-radius: 11px;
 		font-style: normal;
 	}
-	/* Out of the flow, so the drawing never widens its day with large text. */
 	i :global(.land) {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
-		border-radius: inherit;
+		border-radius: 11px;
 	}
+	/* The mark sits on the edge, clear of the words above and below. */
 	em {
 		position: absolute;
-		left: 50%;
-		top: -8px;
+		right: -6px;
+		bottom: 3px;
 		display: grid;
 		place-items: center;
-		width: 22px;
-		height: 22px;
-		translate: -50% 0;
+		width: 20px;
+		height: 20px;
 		border-radius: 50%;
 		background: var(--color-text);
 		color: var(--color-surface);
@@ -197,17 +140,18 @@ mark says what became of it. Tapping one shows that day.
 		font-weight: 750;
 	}
 	b {
-		display: block;
-		color: var(--color-text);
 		font-weight: 550;
 	}
 	.today b {
 		font-weight: 800;
 	}
-	button[aria-pressed='true'] i {
+	span {
+		font-weight: 650;
+	}
+	button[aria-pressed='true'] i :global(.land) {
 		box-shadow:
-			0 0 0 2px var(--color-surface),
-			0 0 0 5px var(--color-text);
+			0 0 0 1px var(--color-surface),
+			0 0 0 4px var(--color-text);
 	}
 	.gone i :global(.land) {
 		filter: grayscale(0.85);

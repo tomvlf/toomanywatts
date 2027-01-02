@@ -141,6 +141,33 @@ const runs = (still, won) => ({
 	}
 });
 
+/** A runner who waits: upright, the feet on the ground and the hands on the hips. */
+const waits = (_, her) => {
+	const k = her ? 0.95 : 1;
+	const [pelvis, chest] = [axes(0.06, 0.02), axes(-0.03, 0.03)];
+	const hips = [0, 86.9 * k + 10.5, 0];
+	const top = add(add(hips, pelvis[1], 20 * k), chest[1], 31 * k);
+	const p = { ...empty(), hips, top, pelvis, chest, head: axes(0, 0.04) };
+	p.headAt = add(add(top, chest[1], 7), [0, 1, 0.12], 10);
+	for (const [i, s] of SIDES.entries()) {
+		const sh = from(top, chest, [s * 17.5 * (her ? 0.85 : 1), -4.5, 0]);
+		const hold = add(hips, [s * 15.5, 12, 2]);
+		const [el, wr] = reachFor(sh, hold, 29 * k, 24 * k, [s * 0.9, 0, -0.75]);
+		p.sh.push(sh);
+		p.el.push(el);
+		p.wr.push(wr);
+		p.hand.push(unit([-s * 0.35, -0.5, 0.8]));
+		const hp = add(hips, [s * 9 * k, -2, 0]);
+		const [kn, an] = reachFor(hp, [s * 10, 9, i ? 6 : -7], 44 * k, 43.5 * k, [s * 0.15, 0, 1]);
+		p.hp.push(hp);
+		p.kn.push(kn);
+		p.an.push(an);
+		p.toe.push(unit([s * 0.2, 0, 1]));
+		p.sole.push([0, 1, 0]);
+	}
+	return { turn: 0, drops: [], numbers: { outfit: 1 }, points: points(p) };
+};
+
 /* ---- swimming, rowing and resting: the body of athlete.glsl ---- */
 /** The part of `v` that is square to `way`, as a direction. */
 const square = (v, way) => {
@@ -327,6 +354,7 @@ export const SIDE = {
 	'side-bike': bike,
 	'side-run': runs(0.42),
 	'side-ran': runs(0.42, true),
+	'side-stands': { ...runs(0.42), moving: 0, at: waits },
 	'side-swim': {
 		parts: [...BODY, 'athlete'],
 		outfit: 2,

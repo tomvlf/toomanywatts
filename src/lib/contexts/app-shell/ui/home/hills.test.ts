@@ -72,9 +72,9 @@ it('draws one low hill for an easy ride and for a workout without known steps', 
 
 it('puts words between the hills they belong to, inside the picture', () => {
 	const tops = [
-		{ x: 4, y: 90, min: 3 },
-		{ x: 200, y: 80, min: 3 },
-		{ x: 300, y: 70, min: 3 }
+		{ x: 4, y: 90 },
+		{ x: 200, y: 80 },
+		{ x: 300, y: 70 }
 	];
 	const names = [
 		{ text: '3 min', from: 0, to: 0 },

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { HomePerson } from './home.js';
-import type { WaterGoal } from './water.js';
+import type { WaterGoal } from './water-load';
 
 /** The six goal posters on the water. */
 export const WATERPOSTERS: Readonly<{

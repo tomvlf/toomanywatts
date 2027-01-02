@@ -456,7 +456,7 @@
 {#if alerts}<p class="alert" role="alert">{phrase(alerts)}</p>{/if}
 
 <HomeFrame>
-	{#snippet picture(foot, wide, reportWords)}
+	{#snippet picture(foot, wide, free, reportWords)}
 		{#if view}
 			<DayPicture
 				{at}
@@ -466,12 +466,14 @@
 				said={(workout && titles.get(workout)) || ''}
 				warning={other ? null : (card?.warning ?? null)}
 				{who}
+				sport={plan?.day?.road.sport}
 				water={today && formShare(today) !== null ? bottleFill(today) : 0.5}
 				{goal}
 				form={today && formShare(today) !== null
 					? { word: formStatus(today).word, href: `${resolve('/time-machine')}#bottles` }
 					: null}
 				{foot}
+				{free}
 				{reportWords}
 				{wide}
 				{leaving}

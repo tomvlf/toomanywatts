@@ -170,6 +170,28 @@ test('draws the hills of the real workout, with one name on each', async ({ page
 	await expect(today(page).locator('.peak')).toHaveCount(0);
 });
 
+test('paints the land of each day, with you in it', async ({ page }) => {
+	await home(page);
+	const picture = today(page).locator('canvas');
+	/** The colors at the top, in the middle and at the foot of the picture. */
+	const colors = () =>
+		picture.evaluate((canvas: HTMLCanvasElement) => {
+			const { width, height } = canvas;
+			const ctx = canvas.getContext('2d')!;
+			return [0.05, 0.4, 0.6].map((y) =>
+				[...ctx.getImageData(Math.round(width * 0.05), Math.round(height * y), 1, 1).data].join(' ')
+			);
+		});
+	await expect(picture).toHaveClass(/there/);
+	await expect(today(page).locator('.peak').first()).toBeVisible();
+	const hard = await colors();
+	expect(new Set(hard).size).toBe(3);
+	await day(page, 'Friday 5 February').click();
+	await expect(title(page, 'Rest day')).toBeVisible();
+	await expect(today(page)).not.toHaveClass(/moving/);
+	expect((await colors())[0]).not.toBe(hard[0]);
+});
+
 test('Change opens the Library on the effort and length of today', async ({ page }) => {
 	await home(page);
 	await button(page, 'Change').click();

@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: Apache-2.0
+/**
+ * @file Paints whole landscapes away from the page, because one takes longer than a page may wait. It
+ * knows nothing about the athlete: only the name of a place, sizes, and the address of a picture.
+ */
+import { SCENE, type DayScene, type HedgeScene, type MiniScene } from './scene.js';
+
+/** What the page asks for. */
+export type SceneAsks =
+	| Readonly<{ id: number; kind: 'day'; scene: DayScene; bike: string | null }>
+	| Readonly<{ id: number; kind: 'hedge'; scene: HedgeScene }>
+	| Readonly<{ id: number; kind: 'mini'; scene: MiniScene }>;
+/** What it gets back: the pictures, or why there are none. */
+export type SceneAnswers = Readonly<{ id: number; pictures?: ImageBitmap[]; error?: string }>;
+
+/** Reads a picture file; without it the landscape is complete too, so a failure is no problem. */
+async function read(url: string): Promise<ImageBitmap | null> {
+	try {
+		const answer = await fetch(url);
+		return answer.ok ? await createImageBitmap(await answer.blob()) : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Paints what is asked. */
+async function paint(ask: SceneAsks): Promise<OffscreenCanvas[]> {
+	if (ask.kind === 'hedge') return [SCENE.hedge(ask.scene)];
+	if (ask.kind === 'mini') return [SCENE.mini(ask.scene)];
+	return SCENE.day(ask.scene, ask.bike === null ? null : await read(ask.bike));
+}
+
+/** Sends the answer, handing the pictures over instead of copying them. */
+const answer = (message: SceneAnswers) =>
+	(self as unknown as Worker).postMessage(message, message.pictures ?? []);
+
+self.onmessage = async ({ data }: MessageEvent<SceneAsks>) => {
+	const { id } = data;
+	try {
+		answer({ id, pictures: (await paint(data)).map((canvas) => canvas.transferToImageBitmap()) });
+	} catch (error) {
+		answer({ id, error: String(error) });
+	}
+};

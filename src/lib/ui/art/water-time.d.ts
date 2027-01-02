@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { TIME, TimeBehind } from './time.js';
-import type { WaterGoal, WaterSport } from './water.js';
+import type { WaterGoal, WaterSport } from './water-load';
 
 /** The Time machine on the water. */
 export const WATERTIME: Readonly<{

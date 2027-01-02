@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Effort } from '$lib/shared-kernel/effort';
 import type { LibraryLand } from './library.js';
-import type { WaterSport } from './water.js';
+import type { WaterSport } from './water-load';
 
 /** The Library's landscapes, people and water on the water sports. */
 export const WATERLIB: Readonly<{

@@ -3,26 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { Effort } from '$lib/shared-kernel/effort';
 import { ATHLETE } from './athlete.js';
 import { TIME } from './time.js';
-import { WATER } from './water.js';
 import { WATERLIB } from './water-library.js';
 import { WATERTIME } from './water-time.js';
 
 const efforts: readonly Effort[] = ['easy', 'medium', 'hard', 'all-out'];
 
 describe('water drawings execute with app-shaped inputs', () => {
-	it('draws every swim day and state on Home', () => {
-		for (const kind of ['swim', 'swimmedium', 'swimhard'] as const)
-			for (const state of [{}, { done: true }, { held: true }]) {
-				const picture = WATER.picture(
-					{ kind, steps: [[5, 0.8]], written: true, who: 'man', water: 0.6, ...state },
-					{ w: 390, h: 844, wide: false, card: 500, words: 120, sign: true, balloon: 0 }
-				);
-				expect(picture.land).toContain('<');
-				expect(picture.rider).toContain('<');
-				expect(picture.front).toContain('<');
-			}
-	});
-
 	it('draws every Library effort, rider, handle and overlay', () => {
 		const land = {
 			w: 390,

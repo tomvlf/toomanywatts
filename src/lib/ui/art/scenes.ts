@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
+/** @file The page's side of the landscapes: asks the worker for them and waits. */
+import type { DayScene, HedgeScene, MiniScene } from './scene.js';
+import type { SceneAnswers, SceneAsks } from './scene.worker';
+import { workerLine } from './worker-line';
+
+/** Sends one question to the worker. */
+const ask = workerLine<SceneAsks, SceneAnswers>(
+	() => new Worker(new URL('./scene.worker.ts', import.meta.url), { type: 'module' })
+);
+
+/** The land of a day on Home in three layers; `bike` is the address of the picture of the bike. */
+export const paintDay = async (scene: DayScene, bike: string | null): Promise<ImageBitmap[]> =>
+	(await ask({ kind: 'day', scene, bike })).pictures!;
+/** The bushes that hide the place where two days meet. */
+export const paintHedge = async (scene: HedgeScene): Promise<ImageBitmap> =>
+	(await ask({ kind: 'hedge', scene })).pictures![0]!;
+
+/** The small pictures that were painted before; a page shows the same few again and again. */
+const minis = new Map<string, Promise<ImageBitmap>>();
+/** How many small pictures stay in memory. */
+const KEPT = 60;
+/** A small picture of a place. */
+export function paintMini(scene: MiniScene): Promise<ImageBitmap> {
+	const name = JSON.stringify(scene);
+	const known = minis.get(name);
+	if (known) return known;
+	const made = ask({ kind: 'mini', scene }).then(({ pictures }) => pictures![0]!);
+	minis.set(name, made);
+	// A picture that failed is tried again next time.
+	made.catch(() => minis.delete(name));
+	const [oldest] = minis.keys();
+	if (minis.size > KEPT && oldest !== undefined) minis.delete(oldest);
+	return made;
+}

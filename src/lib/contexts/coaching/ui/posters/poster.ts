@@ -7,7 +7,7 @@
 
 import type { GoalTemplate, PlanningMode } from '../../application/dto';
 import type { PosterName } from '$lib/ui/art/posters.js';
-import type { WaterGoal } from '$lib/ui/art/water.js';
+import type { WaterGoal } from '$lib/ui/art/water-load';
 import type { Paint } from '$lib/ui/poster/shapes';
 import { messages } from '../messages';
 
