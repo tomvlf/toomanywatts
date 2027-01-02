@@ -418,6 +418,23 @@
 			white-space: nowrap;
 		}
 	}
+	/* Three sports fill the line in every language: the records need the height more than the heading. */
+	@container start (max-width: 28rem) {
+		.head:has(.sport:nth-of-type(3)) {
+			justify-content: center;
+		}
+		.head:has(.sport:nth-of-type(3)) h2 {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+		.sport {
+			padding-inline: 1rem;
+		}
+	}
 	/* A phone on its side: no heading, and Ride and Run beside the sensors. */
 	@container start (max-height: 480px) {
 		.stage {

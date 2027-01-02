@@ -31,7 +31,7 @@ export const nl: Messages = {
 	buttons_only: 'Alleen knoppen',
 	power: 'Vermogen',
 	cadence: 'Cadans',
-	heart_rate: 'Hartfrequentie',
+	heart_rate: 'Hartslag',
 	speed: 'Snelheid',
 	disconnect: 'Verbreken',
 	trainer_mode: 'Trainermodus',

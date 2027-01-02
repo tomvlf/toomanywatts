@@ -126,7 +126,11 @@ mark says what became of it. Tapping one shows that day.
 					<em>?</em>
 				{/if}
 			</i>
-			<b>{day.today ? m.today : formatDate(day.date, 'weekdayShort')}</b>
+			<b>
+				{day.today
+					? m.today_narrow(formatDate(day.date, 'weekdayShort'))
+					: formatDate(day.date, 'weekdayShort')}
+			</b>
 			<span>{dayTime(day, planned)}</span>
 		</button>
 	{/each}
@@ -143,6 +147,8 @@ mark says what became of it. Tapping one shows that day.
 	}
 	button {
 		display: grid;
+		/* The day keeps its seventh of the width, whatever its words are. */
+		grid-template-columns: minmax(0, 1fr);
 		gap: 0.3rem;
 		min-width: 0;
 		min-height: 44px;

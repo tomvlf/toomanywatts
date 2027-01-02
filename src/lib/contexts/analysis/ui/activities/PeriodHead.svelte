@@ -169,7 +169,8 @@
 	.totals {
 		display: grid;
 		flex: 1;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		/* Each total gets the room its words need first, so a long year is not cut off. */
+		grid-template-columns: repeat(3, auto);
 		gap: 4px;
 		min-width: 0;
 	}

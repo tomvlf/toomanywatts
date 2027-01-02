@@ -339,7 +339,7 @@ The page on which the athlete makes a workout.
 	}
 	.actions {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
 		gap: 0.75rem;
 		margin-top: 1.5rem;
 	}

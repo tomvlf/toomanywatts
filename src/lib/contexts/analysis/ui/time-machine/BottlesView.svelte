@@ -154,7 +154,7 @@
 		background: var(--athlete-ink);
 		color: var(--poster-paper);
 	}
-	@container time (max-height: 43rem) and (max-width: 999px) {
+	@container time (max-height: 44rem) and (max-width: 999px) {
 		.bottles {
 			min-height: 200px;
 		}

@@ -67,8 +67,10 @@
 		text-align: center;
 	}
 	.day {
+		/* The words shrink with a narrow day, so two days never touch. */
+		container-type: inline-size;
 		display: grid;
-		grid-template-rows: 1fr auto auto;
+		grid-template: 1fr auto auto / minmax(0, 1fr);
 		gap: 2px;
 	}
 	.col {
@@ -103,7 +105,7 @@
 		background: none;
 	}
 	b {
-		font-size: var(--bars-text, 0.875rem);
+		font-size: min(var(--bars-text, 0.875rem), 46cqi);
 		font-weight: 600;
 		line-height: 1.35;
 	}
@@ -115,7 +117,7 @@
 	}
 	small {
 		min-height: 1.35em;
-		font-size: var(--bars-text, 0.875rem);
+		font-size: min(var(--bars-text, 0.875rem), 46cqi);
 		line-height: 1.35;
 	}
 </style>

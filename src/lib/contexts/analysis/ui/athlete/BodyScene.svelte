@@ -267,7 +267,8 @@
 		letter-spacing: 0;
 		white-space: nowrap;
 	}
-	@container athlete (min-width: 43.25rem) {
+	/* The picture's width, not the page's: beside the panel it can be as narrow as a phone. */
+	@container art (min-width: 34rem) {
 		.part {
 			padding: 0.7rem 1.2rem;
 			border-radius: 22px;

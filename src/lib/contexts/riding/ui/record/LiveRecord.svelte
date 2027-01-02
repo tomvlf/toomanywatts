@@ -890,6 +890,24 @@ the needle shows where the athlete is.
 			font-size: 1.3125rem;
 		}
 	}
+	/* A narrow phone: the word above its figure, so three pairs fit in every language. */
+	@container record (max-width: 430px) {
+		.duo {
+			font-size: 1rem;
+			line-height: 1.2;
+			white-space: nowrap;
+		}
+		.duo:not(.four) div {
+			flex-direction: column;
+			gap: 0.1rem;
+		}
+		.duo:not(.four) div:not(:first-child):not(:last-child) {
+			align-items: center;
+		}
+		.duo:not(.four) div:last-child:not(:first-child) {
+			align-items: flex-end;
+		}
+	}
 	@container record (max-width: 380px) {
 		.deck {
 			gap: 0.5rem;

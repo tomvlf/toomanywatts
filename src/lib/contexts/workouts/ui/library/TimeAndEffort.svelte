@@ -491,6 +491,8 @@ hard.
 		border-radius: 16px;
 		overflow: hidden;
 		color: var(--poster-paper);
+		/* The longest word, the Dutch for Medium, fits a quarter of the narrowest phone. */
+		font-size: clamp(0.8125rem, 3.85vw, 1rem);
 		font-weight: 650;
 	}
 	.feel button :global(.pick) {

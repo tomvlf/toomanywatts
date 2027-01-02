@@ -113,7 +113,7 @@
 		text-align: right;
 	}
 	.versus .row {
-		grid-template-columns: minmax(0, 1fr) 3rem 3.4rem 4.2rem 4rem;
+		grid-template-columns: minmax(0, 1fr) 3rem 3.4rem 4.2rem 4.4rem;
 	}
 	/* "1:43 /100 m" is longer than any other value. */
 	.long .row {
@@ -201,7 +201,7 @@
 			font-size: 15px;
 		}
 		.versus .row {
-			grid-template-columns: minmax(0, 1fr) 2.5rem 3.4rem 4.2rem 4rem;
+			grid-template-columns: minmax(0, 1fr) 1.5rem 3rem 4.3rem 4.3rem;
 		}
 		.head {
 			font-size: 14px;

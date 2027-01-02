@@ -394,7 +394,7 @@
 				style:color={artInk}
 				style:background={artSky}
 			>
-				<div class="says" aria-live="polite" bind:this={says}>
+				<div class="says" aria-live="polite" style:--sports={sports.length} bind:this={says}>
 					<p class="line">{words.line}</p>
 					<h1><span class="visually-hidden">{m.time_machine_colon}</span>{words.big}</h1>
 					{#each words.more as more (more)}
@@ -549,6 +549,8 @@
 	.art {
 		grid-area: art;
 		position: relative;
+		/* The picture's own width sizes its words; beside the panel it can be narrow. */
+		container: art / inline-size;
 		flex: 1 1 auto;
 		min-height: 0;
 		overflow-x: hidden;
@@ -567,7 +569,9 @@
 		align-items: center;
 		min-height: 44px;
 		margin: 0;
-		padding-right: 100px;
+		/* The sport switch stands to the right, 46px for each sport; two lines are as high as it is. */
+		padding-right: calc(var(--sports, 2) * 46px + 0.5rem);
+		text-wrap: balance;
 		font-size: 1.125rem;
 		font-weight: 600;
 		line-height: 1.2;
@@ -729,10 +733,10 @@
 		outline-color: var(--empty-ink);
 	}
 	/* Short phones give the picture less room first; the controls stay in one screen. */
-	@container time (max-height: 43rem) and (max-width: 999px) {
+	@container time (max-height: 44rem) and (max-width: 999px) {
 		.panel {
-			gap: 0.55rem;
-			padding: 0.55rem var(--pad) 0.3rem;
+			gap: 0.35rem;
+			padding: 0.35rem var(--pad) 0.3rem;
 		}
 		.what button {
 			padding-inline: 0.2rem;
@@ -741,13 +745,17 @@
 			padding-top: 0.35rem;
 		}
 		.says .line {
-			min-height: 32px;
+			min-height: 44px;
 		}
+		.sport {
+			top: 0.35rem;
+		}
+		/* On one line in every language, so the picture keeps room for its last row. */
 		.says h1 {
-			font-size: 2rem;
+			font-size: min(2rem, 8cqw);
 		}
 		.says .more {
-			margin-top: 0.25rem;
+			margin-top: 0.1rem;
 			font-size: 1rem;
 		}
 	}
@@ -761,7 +769,7 @@
 		}
 		.frame {
 			display: grid;
-			grid-template: 'art panel' minmax(0, 1fr) / minmax(0, 1fr) 26rem;
+			grid-template: 'art panel' minmax(0, 1fr) / minmax(0, 1fr) clamp(22rem, 46%, 26rem);
 		}
 		.art {
 			min-height: 0;
@@ -776,7 +784,7 @@
 			padding: 1.5rem 2rem 0;
 		}
 		.says h1 {
-			font-size: clamp(3rem, 5.2vw, 4.5rem);
+			font-size: clamp(2.1rem, 9.8cqw, 4.5rem);
 		}
 		.says .more {
 			font-size: 1.375rem;
@@ -787,7 +795,8 @@
 		}
 		.what button {
 			min-height: 48px;
-			font-size: 1.0625rem;
+			padding-inline: 0.2rem;
+			font-size: min(1.0625rem, 2.05cqw);
 		}
 		.spots {
 			display: grid;
@@ -830,13 +839,17 @@
 			padding: 0.35rem 1.25rem 0;
 		}
 		.says .line {
-			min-height: 30px;
+			min-height: 44px;
 		}
 		.says h1 {
-			font-size: 2rem;
+			font-size: 1.7rem;
+		}
+		.says .more {
+			margin-top: 0.1rem;
+			font-size: 1rem;
 		}
 		.sport {
-			top: 0.6rem;
+			top: 0.35rem;
 			right: 1.25rem;
 		}
 		.panel {

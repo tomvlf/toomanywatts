@@ -460,8 +460,11 @@
 		max-width: none;
 		padding: 0 0.5rem;
 		font-weight: 600;
+		line-height: 1.25;
 	}
 	.sum b {
+		/* Too long for one line, the time moves down as a whole. */
+		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
 	}
 	.intervals-grid {
@@ -527,9 +530,10 @@
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
+		width: max-content;
 		max-width: calc(100vw - 1.5rem);
 		padding: 0 0.5rem 0 1.25rem;
-		border-radius: 99px;
+		border-radius: 1.5rem;
 		background: var(--color-text);
 		color: var(--color-surface);
 		font-weight: 600;
@@ -542,8 +546,10 @@
 		}
 	}
 	.toast span {
-		overflow: hidden;
-		text-overflow: ellipsis;
+		min-width: 0;
+		padding: 0.5rem 0;
+		white-space: normal;
+		text-wrap: balance;
 	}
 	.toast button {
 		min-height: 44px;

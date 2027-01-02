@@ -278,6 +278,7 @@
 	}
 	.turn p {
 		flex: 1;
+		text-wrap: balance;
 		text-align: center;
 		font-weight: 600;
 		margin: 0;

@@ -644,6 +644,7 @@
 		font-weight: 650;
 		font-variant-numeric: tabular-nums;
 		text-align: end;
+		text-wrap: balance;
 	}
 	.hint {
 		display: grid;
@@ -677,7 +678,7 @@
 	}
 	.dial {
 		display: grid;
-		grid-template-columns: 56px 1fr 56px;
+		grid-template-columns: 56px minmax(0, 1fr) 56px;
 		align-items: center;
 		gap: 0.5rem;
 	}
@@ -719,7 +720,7 @@
 		background: none;
 		color: var(--color-text);
 		font: inherit;
-		font-size: 3.5rem;
+		font-size: min(3.5rem, 13.5vw);
 		font-weight: 750;
 		line-height: 1.2;
 		letter-spacing: -0.03em;

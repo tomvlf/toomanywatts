@@ -37,6 +37,8 @@ export const en = {
 	/** Words used on several pages. */
 	loading: 'Loading…',
 	today: 'Today',
+	/** Under today in a strip of seven days: a word of at most five letters, or the weekday. */
+	today_narrow: (_weekday: string): string => 'Today',
 	tomorrow: 'Tomorrow',
 	yesterday: 'Yesterday',
 	rest: 'Rest',
@@ -396,6 +398,11 @@ export const en = {
 	training_days: 'Training days',
 	day_kind_aria: (day: string, kind: string, hours: string) => `${day}, ${kind}, ${hours}`,
 	off: 'Off',
+	/** The same kinds, short enough for a day button about 40 px wide. */
+	picker_easy: 'Easy',
+	picker_hard: 'Hard',
+	picker_long: 'Long',
+	picker_off: 'Off',
 
 	/** The calendar's Add and Move sheets. */
 	add_to_today: 'Add to today',

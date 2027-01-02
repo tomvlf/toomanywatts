@@ -532,6 +532,12 @@
 		line-height: 0.98;
 		margin: 0;
 	}
+	/* A phone on its side: one line, clear of the rider. */
+	@media (max-height: 480px) {
+		h1 {
+			font-size: 1.75rem;
+		}
+	}
 	.head p {
 		margin-top: 0.3rem;
 		font-size: 1.0625rem;
