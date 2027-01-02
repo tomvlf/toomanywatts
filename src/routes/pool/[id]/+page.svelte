@@ -11,7 +11,7 @@ in afterwards.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { application } from '$lib/composition';
+	import { application, chosenPerson } from '$lib/composition';
 	import { screenWake, type ScreenWakeHold } from '$lib/composition/screen-wake';
 	import TypedSwimSheet from '$lib/contexts/analysis/ui/TypedSwimSheet.svelte';
 	import { setRideFocus } from '$lib/contexts/app-shell/ui/ride-focus.svelte';
@@ -19,7 +19,6 @@ in afterwards.
 	import { messages } from '$lib/contexts/workouts/ui/messages';
 	import PoolCard from '$lib/contexts/workouts/ui/pool/PoolCard.svelte';
 	import { poolLanes, poolMetres, poolSize } from '$lib/contexts/workouts/ui/pool/pool-lanes';
-	import type { HomePerson } from '$lib/ui/art/home.js';
 	import { togglePoolWake } from '../wake';
 
 	/** The active language's words; the layout re-mounts the page on a switch. */
@@ -37,7 +36,7 @@ in afterwards.
 	/** The step that is next. */
 	let now = $state(0);
 	/** The figure: the man until the page reads a choice made before. */
-	let who = $state<HomePerson>('man');
+	const who = chosenPerson();
 	/** Keeps the screen on; null when the phone may sleep. */
 	let hold = $state.raw<ScreenWakeHold | null>(null);
 	/** Whether the panel to type the swim in is open. */
@@ -55,12 +54,10 @@ in afterwards.
 		if (opened.value.sport !== 'swim') throw new Error(m.pool_swim_only);
 		const thresholds = await app.readCurrentThresholds('swim');
 		const place = app.poolProgress.read(wanted, opened.value.steps.length);
-		const body = app.bodyChoice.read();
 		return () => {
 			pace = thresholds.ok ? (thresholds.value.thresholds.paceSeconds ?? null) : null;
 			now = place.ok ? place.value : 0;
 			problem = place.ok ? '' : place.error;
-			if (body.ok && body.value) who = body.value;
 			workout = opened.value;
 		};
 	}

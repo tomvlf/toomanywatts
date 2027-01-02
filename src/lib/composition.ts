@@ -28,7 +28,7 @@ export {
 	replacing,
 	startIntervalsSync
 } from './composition/integrations';
-export { keepChosenFigures } from './composition/figures';
+export { chosenPerson, keepChosenFigures } from './composition/figures';
 export { outdoor } from './composition/outdoor';
 export { phoneBackup, phoneCopyWaits, startPhoneBackup } from './composition/phone-backup';
 export { shownSports } from './composition/shown-sports.svelte';

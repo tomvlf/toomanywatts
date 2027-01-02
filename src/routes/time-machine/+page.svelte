@@ -1,7 +1,14 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { application, bus, selectedSport, showUsedSports, shownSports } from '$lib/composition';
+	import {
+		application,
+		bus,
+		chosenPerson,
+		selectedSport,
+		showUsedSports,
+		shownSports
+	} from '$lib/composition';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import type { TimeMachine } from '$lib/contexts/analysis/application/queries/time-machine';
 	import TimeMachinePage from '$lib/contexts/analysis/ui/time-machine/TimeMachinePage.svelte';
@@ -14,7 +21,7 @@
 	/** The last year; null while it is read. */
 	let result = $state.raw<Result<TimeMachine> | null>(null);
 	/** Man or woman, as chosen on the Athlete page. */
-	let who = $state<'man' | 'woman'>('man');
+	const who = chosenPerson();
 	/** The number of the newest reading; older answers are ignored. */
 	let ticket = 0;
 	/** Read a year of summaries; what shows now stays until the new year is in. */
@@ -23,8 +30,6 @@
 		let next: Result<TimeMachine>;
 		try {
 			const app = await application();
-			const body = app.bodyChoice.read();
-			if (body.ok && body.value) who = body.value;
 			next = await app.timeMachine();
 		} catch (error) {
 			next = err(String(error));

@@ -11,7 +11,13 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
-	import { application, selectedSport, showUsedSports, shownSports } from '$lib/composition';
+	import {
+		application,
+		chosenPerson,
+		selectedSport,
+		showUsedSports,
+		shownSports
+	} from '$lib/composition';
 	import { sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import {
@@ -39,7 +45,7 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 	/** The library as it was read; null while loading. */
 	let result = $state.raw<Result<LibraryDto> | null>(null);
 	/** Man or woman, as chosen on the Athlete page. */
-	let who = $state<'man' | 'woman'>('man');
+	const who = chosenPerson();
 	/** The workouts that were saved for later. */
 	let savedIds = $state.raw<readonly string[]>([]);
 	/** How often the athlete asked for another one. */
@@ -80,8 +86,6 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 		const app = await application();
 		const [saved, read] = await Promise.all([app.readSavedWorkouts(), app.readLibrary()]);
 		if (saved.ok) savedIds = saved.value;
-		const body = app.bodyChoice.read();
-		if (body.ok && body.value) who = body.value;
 		result = read;
 	}
 	onMount(() => {

@@ -5,8 +5,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import TypedSwimSheet from '$lib/contexts/analysis/ui/TypedSwimSheet.svelte';
-	import { application, bus } from '$lib/composition';
-	import type { HomePerson } from '$lib/ui/art/home.js';
+	import { application, bus, chosenPerson } from '$lib/composition';
 	import { calendarDayDiff } from '$lib/shared-kernel/calendar-core';
 	import { sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -84,7 +83,7 @@
 	/** The names of those workouts. */
 	let titles = $state.raw<ReadonlyMap<string, string>>(new Map());
 	/** Who is in the picture, as chosen on the Athlete page. */
-	let who = $state<HomePerson>('man');
+	const who = chosenPerson();
 	/** The watts the athlete holds for an hour; null when not known. */
 	let ftp = $state<number | null>(null);
 	/** The FTP for rowing, in watts; null when not known. */
@@ -221,10 +220,8 @@
 		hills = new Map(read.flatMap((item) => (item.hills ? [[item.id, item.hills] as const] : [])));
 		titles = new Map(read.flatMap(({ id, title }) => (title ? [[id, title] as const] : [])));
 	}
-	/** Who is in the picture, and the threshold for the watts: both only make the picture nicer. */
+	/** The thresholds for the watts and the pace: they only make the picture nicer. */
 	async function readAthlete(app: App) {
-		const choice = app.bodyChoice.read();
-		if (choice.ok && choice.value) who = choice.value;
 		const thresholds = await app.readCurrentThresholds('ride');
 		if (thresholds.ok) ftp = thresholds.value.thresholds.ftp ?? null;
 		const swim = await app.readCurrentThresholds('swim');

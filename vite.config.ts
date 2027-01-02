@@ -54,9 +54,8 @@ export default defineConfig(({ command, isPreview }) =>
 								'client/_app/immutable/**/*.{js,css}',
 								// The app's typeface, self-hosted so it draws the same offline.
 								'client/_app/immutable/**/figtree-*.woff2',
-								// The place thumbnails of the Time machine's wide rows, offline too. The pictures
-								// of people are left out: the page keeps those of the chosen man or woman only.
-								'client/_app/immutable/**/!(figure-*).webp',
+								// The pictures of people (figure-*.webp) are left out: the page keeps those of the
+								// chosen man or woman only. Another picture file needs a line of its own here.
 								'client/icons/*.png',
 								'client/manifest.webmanifest',
 								// Licenses & credits in Settings links here; it must open offline too.

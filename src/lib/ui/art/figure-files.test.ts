@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import { globSync } from 'node:fs';
+import { basename } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { figuresOf, figureUrl, keepFigures } from './figure-files';
 
@@ -46,4 +48,10 @@ it('stores the chosen person and drops the other one and old versions', async ()
 it('stays quiet when the device cannot store anything', async () => {
 	vi.stubGlobal('caches', { open: () => Promise.reject(new Error('full')) });
 	await expect(keepFigures('man')).resolves.toBeUndefined();
+});
+
+it('is the only kind of picture file in the app, because the others need a line in vite.config.ts', () => {
+	const files = globSync('src/**/*.{webp,png,jpg,avif,gif}').map((file) => basename(file));
+	expect(files.length).toBeGreaterThan(20);
+	expect(files.filter((file) => !/^figure-.*\.webp$/.test(file))).toEqual([]);
 });

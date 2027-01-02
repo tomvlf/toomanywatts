@@ -23,7 +23,7 @@
 		WellnessCheckIn as CheckIn
 	} from '$lib/contexts/analysis/application/dto';
 	import type { WellnessAnswers } from '$lib/contexts/analysis/application/use-cases/monitoring/RecordWellnessCheckIn';
-	import { application, bus, selectedSport } from '$lib/composition';
+	import { application, bus, chosenPerson, selectedSport } from '$lib/composition';
 	import { err, ok, type Result } from '$lib/shared-kernel/types';
 	import CoachRoad from '$lib/contexts/coaching/ui/road/CoachRoad.svelte';
 	import Sheet from '$lib/ui/Sheet.svelte';
@@ -281,13 +281,6 @@
 
 	/** Load one deterministic overview for the day and plan views, independently of advisory chat. */
 	onMount(() => {
-		// Who is on the road: only for the drawing, so a failed read changes nothing.
-		void application()
-			.then((app) => app.bodyChoice.read())
-			.then((choice) => {
-				if (choice.ok && choice.value) who = choice.value;
-			})
-			.catch(() => {});
 		// The local read may finish after navigation; ignore its outcome once this view is gone.
 		let active = true;
 		// One read at a time; a change during a read asks for one more, so the last read wins.
@@ -516,7 +509,7 @@
 	/** The road on the page. */
 	let road = $state<CoachRoad>();
 	/** Who is on the road, as chosen on the Athlete page. */
-	let who = $state<'man' | 'woman'>('man');
+	const who = chosenPerson();
 
 	/**
 	 * Apply the checks with or without confirmed misses, then reload the saved

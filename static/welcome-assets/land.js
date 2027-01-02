@@ -71,313 +71,6 @@ const D = (() => {
 	let made = 0;
 	/** A name for a clip or a gradient that no other drawing on the page has. */
 	const id = (name) => `${name}${++made}`;
-
-	/** The Athlete page's own colors. */
-	const KIT = {
-		skin: '#fbdcc0',
-		skinShade: '#f0c3a0',
-		skinLine: '#cf9672',
-		kit: '#1d8388',
-		kitDark: '#0f565f',
-		kitDeep: '#0b444c',
-		ink: '#0d3338',
-		vent: '#99cbc5',
-		white: '#ffffff',
-		red: '#f0533f',
-		redDark: '#c93a2c',
-		yellow: '#fbb13c',
-		hair: '#3a2e2a',
-		tire: '#16282c',
-		rim: '#3b5257',
-		frame: '#f0533f',
-		frameDark: '#c93a2c'
-	};
-
-	const REAR = [0, 0];
-	const FRONT = [99, 0];
-	const CRANK = [41, 7];
-	const R = 33.5;
-
-	/** A shoe on the ankle, turned by `pitch` degrees. */
-	const shoe = (ankle, pitch, c, dark) => {
-		/** A point of the shoe, turned along with it. */
-		const f = (x, y) => add(ankle, turn([x, y], pitch));
-		const upper = [
-			[-5, 1],
-			[-1, -1.5],
-			[3.6, 0],
-			[8, 5],
-			[14, 7.4],
-			[18.6, 10.4],
-			[17.5, 12.6],
-			[6, 12.4],
-			[-4.6, 12.2],
-			[-6.4, 7]
-		].map(([x, y]) => f(x, y));
-		return (
-			fill(blob(upper), dark ? c.redDark : c.red) +
-			line(`M${at(f(-4.4, 12.4))}L${at(f(17, 12.8))}`, dark ? '#d9d9d9' : c.white, 1.8) +
-			(dark
-				? ''
-				: line(
-						`M${at(f(4.4, 7.4))}L${at(f(8.4, 5.2))}M${at(f(8, 9))}L${at(f(12, 7))}`,
-						c.white,
-						1.3
-					))
-		);
-	};
-	/** A leg from hip to foot, in shorts, sock and shoe. The far one is darker. */
-	const leg = (
-		hip,
-		ankle,
-		pitch,
-		c,
-		dark,
-		{ shorts = 0.62, way = 1, thigh = 44.5, shank = 43.5 } = {}
-	) => {
-		const knee = bend(hip, ankle, thigh, shank, way);
-		const skin = dark ? c.skinShade : c.skin;
-		const hem = mix(hip, knee, shorts);
-		const calf = limb(knee, ankle, 5.9, 3.5, 0.5, 3.4, 0.3);
-		const sockTop = mix(knee, ankle, 0.72);
-		const near = dark
-			? ''
-			: line(
-					`M${at(add(mix(knee, ankle, 0.1), mul(unit(side(sub(ankle, knee))), -5)))}Q${at(add(mix(knee, ankle, 0.36), mul(unit(side(sub(ankle, knee))), -7)))} ${at(add(mix(knee, ankle, 0.66), mul(unit(side(sub(ankle, knee))), -4)))}`,
-					c.skinShade,
-					2.4
-				);
-		return (
-			fill(calf, skin) +
-			fill(limb(hip, knee, 10, 6.3, 1.4, 0.8), skin) +
-			near +
-			fill(limb(sockTop, ankle, 4.6, 3.8, 0, 0.5), dark ? '#dde6e5' : c.white) +
-			line(
-				`M${at(add(sockTop, mul(unit(side(sub(ankle, knee))), 4.4)))}L${at(add(sockTop, mul(unit(side(sub(ankle, knee))), -4.6)))}`,
-				dark ? c.kitDark : c.kit,
-				1.8,
-				'stroke-linecap="butt"'
-			) +
-			shoe(ankle, pitch, c, dark) +
-			fill(limb(hip, hem, 10.8, 8.4, 1.4, 1), dark ? c.kitDeep : c.kitDark) +
-			line(
-				`M${at(add(hem, mul(unit(side(sub(knee, hip))), 8)))}L${at(add(hem, mul(unit(side(sub(knee, hip))), -8)))}`,
-				dark ? c.kitDark : c.kit,
-				2.6,
-				'stroke-linecap="butt"'
-			)
-		);
-	};
-	/** An arm from shoulder to hand, sleeve and cuff on it. */
-	const arm = (shoulder, hand, c, dark, { way = -1, upper = 31, fore = 29, glove = true } = {}) => {
-		const elbow = bend(shoulder, hand, upper, fore, way);
-		const hem = mix(shoulder, elbow, 0.68);
-		const across = unit(side(sub(elbow, shoulder)));
-		const skin = dark ? c.skinShade : c.skin;
-		return (
-			fill(limb(elbow, hand, 4.3, 2.9, 0.8, 0.5), skin) +
-			fill(limb(shoulder, elbow, 5.6, 4.4, 0.4, 0.4), skin) +
-			fill(limb(shoulder, hem, 7, 5.9, 0.5, 0.3), dark ? c.kitDark : c.kit) +
-			line(
-				`M${at(add(hem, mul(across, 5.7)))}L${at(add(hem, mul(across, -5.7)))}`,
-				dark ? '#cfdedc' : c.white,
-				2.8,
-				'stroke-linecap="butt"'
-			) +
-			(glove
-				? fill(
-						limb(mix(elbow, hand, 0.8), add(hand, mul(unit(sub(hand, elbow)), 1.6)), 3.4, 3.9),
-						dark ? c.kitDeep : c.kitDark
-					)
-				: `<circle cx="${n(hand[0])}" cy="${n(hand[1])}" r="3.6" fill="${skin}"/>`)
-		);
-	};
-	/** The head without a face, as on the Athlete page. */
-	const head = (mid, tilt, c, { helmet = true } = {}) => {
-		/** A point of the head, tilted along with it. */
-		const p = (x, y) => at(add(mid, turn([x * 1.08, y * 1.08], tilt)));
-		return (
-			fill(
-				`M${p(10.6, -5)}C${p(12, 1)} ${p(11.8, 6)} ${p(9, 10)}C${p(6.6, 13)} ${p(1.6, 13)} ${p(-1, 9.6)}L${p(-6, 5)}L${p(-8, -4)}z`,
-				c.skin
-			) +
-			fill(
-				`M${p(-1, 9.6)}L${p(-6, 5)}L${p(-8, -4)}L${p(-3, -4)}C${p(-2, 2)} ${p(-2, 6)} ${p(1.6, 11.6)}z`,
-				c.skinShade
-			) +
-			`<ellipse cx="0" cy="0" rx="1.9" ry="3" transform="translate(${p(-1.4, 2)}) rotate(${tilt})" fill="${c.skin}"/>` +
-			line(`M${p(-1.9, 0.6)}Q${p(-0.2, 2)} ${p(-1.4, 3.8)}`, c.skinLine, 0.7) +
-			(helmet
-				? line(`M${p(1.4, -4)}L${p(4, 11.4)}M${p(-4, -2)}L${p(4, 11.4)}`, c.ink, 0.9) +
-					fill(
-						`M${p(-13.6, 1.4)}C${p(-15.4, -8)} ${p(-8.6, -15.6)} ${p(1.6, -15.4)}C${p(11, -15.2)} ${p(15.8, -8.4)} ${p(15, -3)}C${p(8, -4.6)} ${p(-4, -4)} ${p(-13.6, 1.4)}z`,
-						c.kitDark
-					) +
-					line(`M${p(-12.8, 0)}C${p(-4, -5.4)} ${p(7, -5.8)} ${p(14.2, -4)}`, c.kit, 2.2) +
-					line(
-						`M${p(-9.4, -5.6)}Q${p(-6, -9.6)} ${p(-1, -11.4)}M${p(-2.6, -7.4)}Q${p(1.6, -10.4)} ${p(6, -11.2)}M${p(5.4, -7.6)}Q${p(8, -8.8)} ${p(10.6, -8.8)}`,
-						c.vent,
-						2.1
-					)
-				: fill(
-						`M${p(-9.4, 3)}C${p(-13.6, -7)} ${p(-7, -15.4)} ${p(2, -14.8)}C${p(9.4, -14.4)} ${p(13, -9)} ${p(11.2, -3.4)}C${p(8, -5.6)} ${p(3, -6)} ${p(0.6, -4.6)}L${p(0, 0)}L${p(-3.6, 0.6)}L${p(-5.6, 6)}C${p(-7.4, 5.8)} ${p(-8.8, 5)} ${p(-9.4, 3)}z`,
-						c.hair
-					))
-		);
-	};
-	/** The jersey, from hip to neck. `round` curves the back. */
-	const torso = (hip, neck, c, round = 1) => {
-		const way = sub(neck, hip);
-		const u = unit(way);
-		const s = side(u);
-		const l = long(way);
-		/** A point of the body: `t` of the way from hip to neck, `v` beside the spine. */
-		const p = (t, v) => add(add(hip, mul(way, t)), mul(s, v));
-		const back = [
-			p(-0.13, 5.5),
-			p(0.06, 11),
-			p(0.34, 12.6 + 2 * round),
-			p(0.66, 11.4 + 3 * round),
-			p(0.92, 8 + 1.2 * round),
-			p(1.08, 4.4)
-		];
-		const front = [
-			p(1.08, -4.4),
-			p(0.9, -7.6),
-			p(0.62, -10),
-			p(0.34, -9.4),
-			p(0.1, -8.6),
-			p(-0.08, -6)
-		];
-		const shape = blob([...back, ...front]);
-		const name = id('torso');
-		return `<clipPath id="${name}"><path d="${shape}"/></clipPath>${fill(shape, c.kit)}<g clip-path="url(#${name})">${line(
-			`M${at(p(0.86, -10))}Q${at(p(0.5, -7))} ${at(p(0.08, -9))}`,
-			c.kitDark,
-			7,
-			'opacity=".42"'
-		)}${line(`M${at(p(0.2, -14))}L${at(p(0.17, 20))}`, c.white, l * 0.09, 'stroke-linecap="butt"')}${line(`M${at(p(0.02, -14))}L${at(p(-0.02, 20))}`, c.kitDark, l * 0.26, 'stroke-linecap="butt"')}${line(`M${at(p(1.05, -9))}L${at(p(1.05, 9))}`, c.kitDark, 4.4, 'stroke-linecap="butt"')}</g>`;
-	};
-
-	/** The spokes of one wheel. */
-	const spokes = (mid, count) =>
-		Array.from({ length: count }, (_, i) => {
-			const a = (i / count) * Math.PI * 2;
-			return `M${at(mid)}L${at(add(mid, [Math.cos(a) * 30, Math.sin(a) * 30]))}`;
-		}).join('');
-	/** One wheel with its tire, rim and spokes. */
-	const wheel = (mid, c) =>
-		`<circle cx="${mid[0]}" cy="${mid[1]}" r="${R - 1.4}" fill="none" stroke="${c.tire}" stroke-width="2.9"/><circle cx="${mid[0]}" cy="${mid[1]}" r="${R - 4}" fill="none" stroke="${c.rim}" stroke-width="2.2"/>${line(spokes(mid, 20), c.rim, 0.45, 'opacity=".75"')}<circle cx="${mid[0]}" cy="${mid[1]}" r="2.3" fill="${c.tire}"/>`;
-	/** The bike behind the near leg. */
-	const bike = (c, crank) => {
-		const pedal = add(CRANK, turn([17.2, 0], crank));
-		return {
-			back: wheel(REAR, c) + wheel(FRONT, c),
-			frame:
-				line('M41 7L0 0M27 -42L0 0', c.frameDark, 2.3) +
-				line('M83 -35C87 -22 92 -9 99 0', c.frame, 3.4) +
-				line('M41 7L26.4 -44', c.frame, 3.8) +
-				line('M26.8 -41L79.6 -45', c.frame, 3.4) +
-				line('M41 7L82 -37', c.frame, 5) +
-				line('M79 -48L83.2 -34.5', c.frame, 4.8) +
-				line('M26.2 -44.6L21 -62', c.tire, 2.8) +
-				// Saddle.
-				fill(
-					'M7 -66C12 -67.500 18 -65.500 24 -65.200C30 -65 34 -65.400 36.500 -64C36 -61.800 30 -61.600 24 -61.200C16 -60.800 11 -60.400 8 -62C6.200 -63 5.800 -65.400 7 -66z',
-					c.tire
-				) +
-				// Stem, bars and levers.
-				line('M79 -49.500L88.500 -52', c.tire, 3.6) +
-				line(
-					'M88 -52L95 -52.400C101 -52 101.500 -45 98 -40.500C95.500 -37.600 91 -37.400 86 -37.600',
-					c.tire,
-					2.9
-				) +
-				line('M95.500 -53L101.800 -57.400', c.tire, 4) +
-				line('M102 -55.500C103.800 -50 103.600 -45 102.400 -41', c.rim, 1.5),
-			drive:
-				line(`M0 3.600L41 14.600M0 -3.600L41 -0.600`, c.rim, 1) +
-				`<circle cx="0" cy="0" r="4" fill="none" stroke="${c.rim}" stroke-width="1.8"/><circle cx="41" cy="7" r="7.6" fill="none" stroke="${c.tire}" stroke-width="2.6"/>` +
-				line(`M41 7L${at(pedal)}`, c.tire, 2.8),
-			far: line(`M41 7L${at(add(CRANK, turn([-17.2, 0], crank)))}`, c.rim, 2.6),
-			pedal
-		};
-	};
-	const POSES = {
-		/** In the saddle, hands on top. */
-		easy: {
-			hip: [21, -73],
-			lean: 45,
-			hand: [89.5, -54.5],
-			crank: 62,
-			look: 2,
-			round: 0.7,
-			pitch: 6
-		},
-		/** In the saddle, hands on the hoods. */
-		steady: {
-			hip: [21, -73],
-			lean: 37,
-			hand: [97.5, -55.6],
-			crank: 38,
-			look: 6,
-			round: 1,
-			pitch: 8
-		},
-		/** Out of the saddle. */
-		climb: {
-			hip: [34, -86],
-			lean: 36,
-			hand: [97.5, -56],
-			crank: 28,
-			look: 0,
-			round: 1.2,
-			pitch: 14
-		},
-		/** Both arms up. */
-		won: { hip: [21, -73], lean: 74, crank: 88, look: -12, round: 0.2, pitch: 0, up: true }
-	};
-	/** The rider on the bike. */
-	const rider = (pose = 'steady', c = KIT) => {
-		const p = POSES[pose];
-		const b = bike(c, p.crank);
-		/** Where the ankle is when the pedal stands at this angle. */
-		const foot = (angle, pitch) => {
-			const pedal = add(CRANK, turn([17.2, 0], angle));
-			return sub(add(pedal, [0, -2]), turn([12, 12.4], pitch));
-		};
-		const near = foot(p.crank, p.pitch);
-		const far = foot(p.crank + 180, p.pitch + 14);
-		const neck = add(p.hip, turn([50, 0], -p.lean));
-		const shoulder = add(neck, turn([-4.5, 2.5], -p.lean));
-		const skull = add(neck, p.up ? [7, -20] : [14.5, -14.5]);
-		const hands = p.up
-			? [add(shoulder, [35, -47]), add(shoulder, [-31, -49])]
-			: [p.hand, add(p.hand, [3.5, -0.5])];
-		const arms = p.up
-			? [
-					arm(add(shoulder, [-2, -1]), hands[1], c, true, { way: 1 }),
-					arm(add(shoulder, [1, 1]), hands[0], c, false, { way: -1 })
-				]
-			: [arm(add(shoulder, [2.5, 0]), hands[1], c, true), arm(shoulder, hands[0], c, false)];
-		return `<g>${b.back}${b.far}${leg(p.hip, far, p.pitch + 14, c, true)}${arms[0]}${b.frame}${b.drive}${fill(limb(neck, add(skull, [-2, 5]), 5.4, 5), c.skinShade)}${head(skull, p.look, c)}${torso(p.hip, neck, c, p.round)}${leg(p.hip, near, p.pitch, c, false)}${arms[1]}</g>`;
-	};
-	/** The runner, the same person. The ground lies on y = 34 as well. */
-	const runner = (c = KIT) => {
-		const hip = [40, -56];
-		const neck = add(hip, turn([49, 0], -80));
-		const shoulder = add(neck, [-1, 5]);
-		const skull = add(neck, [5, -17]);
-		return `<g>${leg(hip, [4, -14], 62, c, true, { shorts: 0.42 })}${arm(shoulder, [66, -88], c, true, { way: -1, glove: false })}${fill(limb(neck, add(skull, [-2, 5]), 5, 4.8), c.skinShade)}${head(skull, 2, c, { helmet: false })}${torso(hip, neck, c, 0)}${leg(hip, [68, 12], -16, c, false, { shorts: 0.42 })}${arm(shoulder, [41, -68], c, false, { way: -1, glove: false })}</g>`;
-	};
-	/** Rest: a head and two feet in a hammock between two trees with crowns of color k. */
-	const hammock = (k, c = KIT, { trunk = '#3f2f86', cloth = ['#fbb13c', '#f0533f'] } = {}) => {
-		// Two trees, the hammock between them, and only a head and two feet to see.
-		const tree = (x, s) =>
-			line(`M${x} 34V${-120 * s}`, trunk, 8) +
-			`<circle cx="${x}" cy="${-138 * s}" r="${38 * s}" fill="${k}"/><circle cx="${x + 26 * s}" cy="${-112 * s}" r="${24 * s}" fill="${k}"/><circle cx="${x - 25 * s}" cy="${-116 * s}" r="${26 * s}" fill="${k}"/>`;
-		return `${tree(-28, 1)}${tree(142, 0.9)}${line('M-28 -62Q-6 -52 8 -40M142 -60Q122 -50 106 -40', '#fff', 2)}<g transform="translate(17 -46) rotate(-34)">${head([0, 0], -34, c, { helmet: false })}</g>${line('M98 -40L108 -52M92 -36L103 -47', c.skin, 6.5)}${line('M104 -47L109 -53M99 -42L104 -48', '#fff', 7)}${fill('M4 -42C18 -34 36 -30 57 -30C78 -30 96 -34 110 -42C104 -14 82 0 57 0C32 0 10 -14 4 -42z', cloth[0])}${fill('M4 -42C18 -34 36 -30 57 -30C78 -30 96 -34 110 -42C109 -38 107.500 -34 105 -30C92 -24 74 -21 57 -21C40 -21 22 -24 9 -30C6.500 -34 5 -38 4 -42z', cloth[1])}`;
-	};
 	/** The same scattered numbers every time, from 0 to 1. */
 	const dice = (seed) => () => {
 		seed = (seed + 0x6d2b79f5) | 0;
@@ -401,15 +94,7 @@ const D = (() => {
 		bend,
 		fill,
 		line,
-		id,
-		KIT,
-		rider,
-		runner,
-		hammock,
-		head,
-		torso,
-		leg,
-		arm
+		id
 	};
 })();
 
@@ -593,15 +278,6 @@ const F = (() => {
 			strip(0.72, 0.34, c.frameLight ?? c.redLight)
 		);
 	};
-	/** A bottle standing on [x, y], leaning over by some degrees; `full` runs from 0 to 1. */
-	const BOTTLE =
-		'M-3.500 0C-4 0 -4.200 -.4 -4.200 -1V-9.200C-4.200 -10.300 -3.400 -10.500 -3.400 -11.400C-3.400 -12.300 -4.200 -12.500 -4.200 -13.600V-15.200C-4.200 -16.900 -3 -17.200 -2.600 -18H2.600C3 -17.200 4.200 -16.900 4.200 -15.200V-13.600C4.200 -12.500 3.400 -12.300 3.400 -11.400C3.400 -10.500 4.200 -10.300 4.200 -9.200V-1C4.200 -.4 4 0 3.500 0z';
-	/** The bottle on its foot, leaning over by some degrees; `full` runs from 0 to 1. */
-	const bottle = ([x, y], lean, full, c, k = 1) =>
-		`<g transform="translate(${n(x)} ${n(y)}) rotate(${lean}) scale(${k})">${fill('M-2.900 -18.200V-20.300C-2.900 -21 -2.400 -21.300 -1.900 -21.300H1.900C2.400 -21.300 2.900 -21 2.900 -20.300V-18.200z', c.ink)}${fill('M-1.200 -21.300V-23C-1.200 -23.700 1.200 -23.700 1.200 -23V-21.300z', c.yellow)}${fill(BOTTLE, '#f4fbff')}${inside(
-			BOTTLE,
-			`<g transform="translate(0 ${n(-1 - 15.5 * full)}) rotate(${-lean})">${`<rect x="-24" y="0" width="48" height="48" fill="${c.drink}"/><rect x="-24" y="0" width="48" height="1.100" fill="${c.foam}"/>`}</g><rect x="1.600" y="-19" width="4" height="20" fill="#0d3338" opacity=".13"/><rect x="-3.200" y="-17" width="1.200" height="15" rx=".6" fill="#fff" opacity=".75"/>`
-		)}</g>`;
 
 	/** The bike in layers: what lies behind the rider, the bike itself and the near crank. */
 	const bike = (c, { crank = 38, lamp = false } = {}) => {
@@ -1613,87 +1289,12 @@ const F = (() => {
 		line('M-12.400 .600Q-11.400 1.700 -10.400 .600M-8 .600Q-7 1.700 -6 .600', '#6b3a10', 0.7) +
 		line('M10 4.400C4 7.600 -2 7 -5 4.800', dark, 3) +
 		line('M10 3.800C4 7 -2 6.400 -5 4.200', fur, 2.4);
-	/** Rest: lying in a hammock hung between [-34, -66] and [148, -64], a cat on the belly. */
-	const lounger = (who = 'man') => {
-		const c = WHO[who];
-		const [hip, neck] = [
-			[71, -25],
-			[27, -41]
-		];
-		const shoulder = [31, -40];
-		const skull = [10.5, -52];
-		const farKnee = [108, -64];
-		/** The ropes from one end of the hammock. */
-		const rope = (x, y, ends) =>
-			line(ends.map(([a, b]) => `M${x} ${y}L${a} ${b}`).join(''), '#fff3df', 0.9);
-		const back =
-			'M-6 -51C16 -40 36 -34 57 -34C78 -34 98 -39 120 -50C112 -30 88 -12 57 -12C26 -12 2 -30 -6 -51z';
-		const front =
-			'M-6 -51C14 -34 34 -26.500 57 -26.500C80 -26.500 100 -33.500 120 -50C115 -20 90 1 57 1C24 1 -1 -20 -6 -51z';
-		/** A stripe on the cloth of the hammock. */
-		const stripes = (y, color, w) =>
-			line(
-				`M-12 ${-52 + y}C12 ${-34 + y} 34 ${-26 + y} 57 ${-26 + y}C80 ${-26 + y} 102 ${-34 + y} 126 ${-52 + y}`,
-				color,
-				w,
-				flat
-			);
-		const knee = [99, -39];
-		return `<g>${rope(-34, -66, [
-			[-6, -51],
-			[-2, -46],
-			[2, -42]
-		])}${rope(148, -64, [
-			[120, -50],
-			[116, -44],
-			[112, -39]
-		])}${fill(back, '#c9812a')}${fill(
-			blob([
-				[-3, -48],
-				[8, -58],
-				[20, -52],
-				[24, -40],
-				[12, -36],
-				[2, -40]
-			]),
-			'#fff3df'
-		)}${arm([28, -43], [6, -45], c, true, { way: 1, one: 27, two: 25 })}${lower(farKnee, [115, -23], 8, c, true, 'bare')}${upper(hip, farKnee, c, true, true)}${neckOf(neck, skull, c)}${head(skull, -52, c, 'hair')}${seat(hip, c, true)}${upper(hip, knee, c, false, true)}${torso(hip, neck, c, { round: 0, run: true })}${collar(neck, skull, c)}<g transform="translate(55.500 -45.500) rotate(16)">${cat()}</g>${fill(front, '#fbb13c')}${inside(
-			front,
-			stripes(6, '#f0533f', 3.4) +
-				stripes(11.6, '#fff3df', 2) +
-				stripes(17, '#f0533f', 3.4) +
-				fill(
-					'M-10 -40C10 -10 34 -4 57 -4C84 -4 108 -12 124 -44L124 10L-10 10z',
-					'#0d3338',
-					'opacity=".12"'
-				) +
-				fold([20, -34], [30, -18], [36, -2], 1.4, '#cf7a1f', 'opacity=".7"') +
-				fold([72, -26], [70, -14], [62, -1], 1.3, '#cf7a1f', 'opacity=".7"') +
-				fold([88, -30], [84, -16], [74, -3], 1.1, '#cf7a1f', 'opacity=".6"')
-		)}${line(
-			wave([
-				[-6, -51],
-				[14, -36.6],
-				[34, -28.6],
-				[57, -26.5],
-				[80, -28.6],
-				[100, -36.6],
-				[120, -50]
-			]),
-			'#fff3df',
-			1.4
-		)}${lower(knee, [103, 5], 34, c, false, 'bare')}${arm(shoulder, [41, 10], c, false, { way: -1, one: 28.5, two: 26, watch: true })}${hand([41, 10], 82, c, false)}</g>`;
-	};
 
 	return {
 		WHO,
 		cat,
-		lounger,
 		leaf,
 		fold,
-		wheel,
-		bottle,
-		bike,
 		rider,
 		shadow,
 		runShadow,
@@ -1704,22 +1305,17 @@ const F = (() => {
 		head,
 		torso,
 		leg,
-		lower,
-		upper,
 		neckOf,
 		seat,
 		arm,
 		hand,
-		joints,
 		inside,
 		beside,
 		wave,
 		flow,
-		cuffed,
 		dot,
 		ring,
-		flat,
-		POSES
+		flat
 	};
 })();
 
@@ -2293,38 +1889,6 @@ const P = (() => {
 				)
 				.join('')
 		);
-	};
-	/** Paper in the air, always in the same place. */
-	const confetti = (v, colors) => {
-		const roll = dice(7);
-		return range(64, () => {
-			const [x, y] = [
-				v.x0 + roll() * (v.x1 - v.x0),
-				v.clear + 6 + roll() * (v.foot - v.clear - 24)
-			];
-			return `<rect x="${n(x)}" y="${n(y)}" width="${n(2.4 + roll() * 2.4)}" height="${n(1.8 + roll() * 3.4)}" rx=".6" transform="rotate(${Math.round(roll() * 180)} ${n(x)} ${n(y)})" fill="${colors[Math.floor(roll() * colors.length)]}"/>`;
-		}).join('');
-	};
-	/** A flag planted on every hard part that was held, or at the end of a steady day. */
-	const flags = (s) => {
-		const tops = s.tops.length
-			? s.tops
-			: [s.parts.reduce((a, b) => (b.min > a.min ? b : a))].map((p) => ({
-					x: p.b - (p.b - p.a) * 0.3
-				}));
-		return tops
-			.map(({ x }) => {
-				const y = s.y(x);
-				return (
-					line(`M${n(x)} ${n(y + 1)}V${n(y - 21)}`, '#fff', 1.6) +
-					fill(
-						`M${n(x)} ${n(y - 21)}C${n(x + 5)} ${n(y - 24)} ${n(x + 9)} ${n(y - 18)} ${n(x + 15)} ${n(y - 20.5)}V${n(y - 10.5)}C${n(x + 9)} ${n(y - 8)} ${n(x + 5)} ${n(y - 14)} ${n(x)} ${n(y - 11)}z`,
-						'#e5402f'
-					) +
-					line(`M${n(x + 4)} ${n(y - 16)}l2.400 2.600l4.600 -5`, '#fff', 1.5)
-				);
-			})
-			.join('');
 	};
 	/** A closed road: the coach holds this day back. */
 	const barrier = () =>
@@ -3254,32 +2818,6 @@ const P = (() => {
 	const lights = (list, size) =>
 		fill(list.map(([x, y]) => circle(x, y, size * 1.9)).join(''), '#ffd76a', 'opacity=".22"') +
 		fill(list.map(([x, y]) => box(x - size / 2, y - size / 2, size, size)).join(''), '#ffe08a');
-	/** Night over any place: a dark veil, stars beside the words and above the hills, a moon and lit windows. */
-	const night = (v, place) => {
-		const roll = dice(29);
-		const wide = v.x1 - v.x0;
-		const [mx, my] = [v.x0 + wide * 0.83, v.y0 + 15];
-		const stars = range(150, () => [
-			v.x0 + roll() * wide,
-			v.y0 + 4 + roll() * (v.foot - v.y0),
-			0.35 + roll() ** 4
-		])
-			.filter(([x, y]) => y > v.clear + 5 || x > v.x0 + wide * 0.68)
-			.filter(
-				([x, y]) =>
-					y < (place.stage?.y(x) ?? v.foot) - 8 && Math.hypot(x - mx - 1, y - my - 15) > 24
-			)
-			// Nor in the words on a hill.
-			.filter(([x, y]) => !place.stage?.tops.some((t) => Math.abs(x - t.x) < 22 && y > t.y - 27));
-		return (
-			`<rect x="${n(v.x0 - 60)}" y="${n(v.y0 - 4)}" width="${n(wide + 120)}" height="${n(v.y1 - v.y0 + 8)}" fill="#0f1a4c" opacity=".6"/>` +
-			fill(stars.map(([x, y, r]) => circle(x, y, r)).join(''), '#fff') +
-			dot([mx + 1, my + 15], 40, '#fff3cf', 'opacity=".07"') +
-			dot([mx + 1, my + 15], 27, '#fff3cf', 'opacity=".1"') +
-			fill(`M${n(mx)} ${n(my)}a15 15 0 1 0 15 20a17.500 17.500 0 0 1 -15 -20z`, '#fff3cf') +
-			(place.lit ?? '')
-		);
-	};
 	/** The beam of the front light and the glow of the rear one. */
 	const beams = () => {
 		const [glow, beam] = [id('glow'), id('beam')];
@@ -3320,25 +2858,16 @@ const P = (() => {
 		duck,
 		mas,
 		rabbit,
-		birch,
-		heather,
 		poppies,
 		reeds,
-		gable,
-		shed,
 		lights,
-		night,
 		beams,
 		hotAir,
 		crowd,
 		bunting,
-		confetti,
-		flags,
 		barrier,
-		stage,
 		crest,
 		road,
-		marks,
 		on,
 		band,
 		cloud,
@@ -3374,7 +2903,7 @@ const P = (() => {
 
 const L = (() => {
 	const { fill, line, n, dice, mix, id } = D;
-	const { leaf, inside, dot, ring, flow } = F;
+	const { leaf, dot } = F;
 	const { circle, box, poly, range, clamp } = P;
 	/** A color that changes from top to bottom; stops are [share, color, opacity]. */
 	const shadeDown = (stops, { flat = false } = {}) => {
@@ -3643,20 +3172,6 @@ const L = (() => {
 			wool
 		) +
 		fill('M-6.500 -9.500C-10 -10 -11.500 -6.500 -10 -4.500C-8 -4 -6 -6 -6 -8z', face);
-	/** A kilometre stone as beside French mountain roads. */
-	const milestone = (cap = '#f0533f', body = '#fffaf0', shade = '#e9d8c4', dark = '#c93a2c') => {
-		const stone = 'M-13 0V-20C-13 -30 -7 -34 0 -34C7 -34 13 -30 13 -20V0z';
-		return (
-			`<ellipse cx="3" cy=".500" rx="17" ry="3" fill="#2a0f24" opacity=".22"/>` +
-			fill(stone, body) +
-			inside(
-				stone,
-				fill(box(6.5, -36, 10, 38), shade) +
-					fill(box(-16, -36, 32, 12.5), cap) +
-					fill(box(6.5, -36, 10, 12.5), dark)
-			)
-		);
-	};
 	/** A blown-up arch over the road, with flags and people beside it. */
 	const arch = (color = '#e23a2a', dark = '#b3271c', text = '') =>
 		fill(
@@ -3743,7 +3258,6 @@ const L = (() => {
 		waves,
 		under,
 		along,
-		down,
 		peak,
 		ribbon,
 		way,
@@ -3753,12 +3267,9 @@ const L = (() => {
 		church,
 		house,
 		sheep,
-		milestone,
 		arch,
 		flag,
-		people,
-		flow,
-		ring
+		people
 	};
 })();
 

@@ -8,6 +8,7 @@
 	import {
 		application,
 		bus,
+		chosenPerson,
 		keepChosenFigures,
 		selectedSport,
 		showUsedSports,
@@ -39,8 +40,8 @@
 	 * sport's load. It starts on the sport chosen last, if this app knows it.
 	 */
 	let sport = $state<SportId>(getSport(selectedSport.id).ok ? selectedSport.id : defaultSport);
-	/** The figure: the man until the page reads a choice made before. */
-	let who = $state<Body>('man');
+	/** The figure: the one chosen before, or the man. */
+	let who = $state<Body>(chosenPerson());
 	/** The number of today, counted in days since 1970. */
 	const utcDay = () => Math.floor(Date.now() / 86_400_000);
 	/** The day the page shows. */
@@ -110,10 +111,6 @@
 		void readToday();
 		void showUsedSports();
 		void readView();
-		// The figure choice is local; an unreadable store leaves the man chosen for now.
-		void ask((app) => Promise.resolve(app.bodyChoice.read())).then((result) => {
-			if (result.ok && result.value) who = result.value;
-		});
 		/** Reads everything again when a new day begins. */
 		const newDay = () => {
 			today = utcDay();
