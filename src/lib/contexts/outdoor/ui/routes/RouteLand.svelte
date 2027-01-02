@@ -3,13 +3,17 @@
 @component
 The picture of the Routes page: the chosen route as hills across the whole width, with the road you
 ride in front of them, the part between the handles in color and the rest under a haze, and a flag
-at both ends of it. Without heights only the far land with a signpost stands there. The same facts
-are in words beside it, so a screen reader skips the picture. The land is ROUTES of src/lib/ui/art;
-the handles stay the page's own HTML.
+at both ends of it. The worker paints the land on two sheets; what belongs to the part is drawn between
+them whenever a handle moves. Without heights only a crossing with a signpost stands there. The same
+facts are in words beside it, so a screen reader skips the picture. The handles stay the page's own HTML.
 -->
 <script lang="ts">
-	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import EmptyLand from '$lib/ui/art/EmptyLand.svelte';
+	import type { Person } from '$lib/ui/art/figure-files';
+	import type { RouteScene } from '$lib/ui/art/route-land.js';
 	import { ROUTES } from '$lib/ui/art/routes.js';
+	import { paintRoute } from '$lib/ui/art/scenes';
+	import { sidePictures } from '$lib/ui/art/side-pictures';
 	import type { RouteShape } from '../../application/dto';
 	import { landOf } from './land';
 
@@ -19,7 +23,8 @@ the handles stay the page's own HTML.
 		from,
 		to,
 		top,
-		way
+		way,
+		who
 	}: {
 		/** The hills; null when the route has no heights, or when there is no route. */
 		shape: RouteShape | null;
@@ -31,6 +36,8 @@ the handles stay the page's own HTML.
 		top: number;
 		/** The height of the middle of the road, where the handles slide, in pixels from the top. */
 		way: number;
+		/** Man or woman, as chosen on the Athlete page. */
+		who: Person;
 	} = $props();
 
 	/** The width of the picture, in pixels. */
@@ -39,42 +46,82 @@ the handles stay the page's own HTML.
 	let h = $state(0);
 	/** On a wide screen the hills stand further from the edges. */
 	const wide = $derived(w >= 700);
-	/** The hills in this picture; null until the size is known or without heights. */
-	const land = $derived.by(() => {
+	/** The room left and right of the route. */
+	const side = $derived(wide ? 40 : 20);
+	/** The route in this picture; null until the size is known or without heights. */
+	const scene = $derived.by((): RouteScene | null => {
 		if (!shape || !w || !h) return null;
 		const foot = wide ? 90 : 76;
-		return landOf(shape.heights, {
+		const land = landOf(shape.heights, {
 			width: w,
 			height: h,
 			// The flags stand above the road and must stay clear of the words.
 			top: Math.min(top + 34, h - foot - 40),
 			foot,
-			side: wide ? 40 : 20
+			side
 		});
+		const q = Math.min(2, Math.max(1, devicePixelRatio || 1));
+		return { w, h, q, way, list: shape.heights.map((_, at) => [land.x(at), land.y(at)] as const) };
 	});
-	/** The heights as points [x, y], from left to right. */
-	const list = $derived(
-		land && shape
-			? shape.heights.map((_, place) => [land.x(place), land.y(place)] as const)
-			: null
-	);
-	/** The land in a part behind and a part before the stretch to ride. */
-	const scene = $derived(list ? ROUTES.land({ w, h, list, way }) : null);
-	/** The last place of the route. */
-	const last = $derived((shape?.heights.length ?? 1) - 1);
-	/** The stretch between the handles, in pixels; drawn again whenever a handle moves. */
-	const stretch = $derived(scene && land ? scene.part(land.x(from * last), land.x(to * last)) : '');
-	/** Without heights: the far land with a signpost and no names on it. */
-	const bare = $derived(!list && w > 0 && h > 0 ? ROUTES.none(w, h) : null);
+
+	/** The land behind you, the chosen part, and the grass in front of you. */
+	let back = $state<HTMLCanvasElement>();
+	let middle = $state<HTMLCanvasElement>();
+	let front = $state<HTMLCanvasElement>();
+	/** The route that the sheets show now. */
+	let painted = $state.raw<RouteScene | null>(null);
+	/** You on the bike; null until the picture is there. */
+	let you = $state.raw<ImageBitmap | null>(null);
+	const pictures = sidePictures();
+	$effect(() => {
+		let active = true;
+		void pictures.still('steady', who).then((picture) => active && (you = picture));
+		return () => {
+			active = false;
+		};
+	});
+	$effect(() => {
+		const next = scene;
+		const sheets = [back, front];
+		if (!next) return;
+		let active = true;
+		paintRoute(next).then(
+			(made) => {
+				if (!active) return;
+				sheets.forEach((sheet, i) => {
+					if (!sheet) return;
+					[sheet.width, sheet.height] = [made[i]!.width, made[i]!.height];
+					sheet.getContext('2d')!.drawImage(made[i]!, 0, 0);
+				});
+				painted = next;
+			},
+			// Without the land the sky stays, with the words and the handles on it.
+			() => undefined
+		);
+		return () => {
+			active = false;
+		};
+	});
+	$effect(() => {
+		if (!middle || !painted) return;
+		const { w: wide, h: high, q } = painted;
+		const [width, height] = [Math.round(wide * q), Math.round(high * q)];
+		if (middle.width !== width || middle.height !== height)
+			[middle.width, middle.height] = [width, height];
+		const ctx = middle.getContext('2d')!;
+		ctx.setTransform(q, 0, 0, q, 0, 0);
+		const long = wide - 2 * side;
+		ROUTES.part(ctx, { ...painted, a: side + from * long, b: side + to * long }, you);
+	});
 </script>
 
-<div class="land" bind:clientWidth={w} bind:clientHeight={h}>
-	{#if scene}
-		<Drawing art={scene.back} box={[0, 0, w, h]} class="fill" />
-		<Drawing art={stretch} box={[0, 0, w, h]} class="fill" />
-		<Drawing art={scene.front} box={[0, 0, w, h]} class="fill" />
-	{:else if bare}
-		<Drawing art={bare} box={[0, 0, w, h]} class="fill" />
+<div class="land" aria-hidden="true" bind:clientWidth={w} bind:clientHeight={h}>
+	{#if shape}
+		<canvas bind:this={back}></canvas>
+		<canvas bind:this={middle}></canvas>
+		<canvas bind:this={front}></canvas>
+	{:else}
+		<EmptyLand name="crossing" {who} words={top} />
 	{/if}
 </div>
 
@@ -83,7 +130,7 @@ the handles stay the page's own HTML.
 		position: absolute;
 		inset: 0;
 	}
-	.land > :global(.fill) {
+	canvas {
 		position: absolute;
 		inset: 0;
 		width: 100%;

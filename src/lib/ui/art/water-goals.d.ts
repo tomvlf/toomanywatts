@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { GoalLook, GoalSeason } from './goals.js';
-import type { WaterGoal, WaterSport } from './water-load';
+import type { GoalLook } from './goals.js';
+import type { WaterGoal, WaterSport } from './water-kinds';
 
-/** A goal that brings its own lane, milestones and season drawing. */
+/** A goal that brings its own milestones. */
 export type WaterGoalLook = GoalLook &
 	Readonly<{
 		sport: WaterSport;
-		season: (input: GoalSeason) => string;
 	}>;
 
 /** The six places of the water goals. */

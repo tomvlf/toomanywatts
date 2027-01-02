@@ -15,6 +15,8 @@ export type SidePose =
 	| 'stands'
 	| 'swim'
 	| 'row'
+	| 'machine'
+	| 'above'
 	| 'rest';
 
 /** The poses of you from the side, and the white water around a swimmer. */
@@ -40,7 +42,7 @@ export const SIDES: Readonly<{
 	/** Puts you on the road or the water of a view, along its slope; nothing without a picture. */
 	ride: (
 		ctx: Brush,
-		v: SceneView,
+		v: Pick<SceneView, 'w' | 'k' | 'cx' | 'base' | 'slope' | 'roll'>,
 		you: Readonly<{
 			figure: SidePose;
 			picture: ImageBitmap | null;
@@ -51,4 +53,6 @@ export const SIDES: Readonly<{
 	) => void;
 	/** The white water around a swimmer whose shoulders are at [x, y]; `k` is pixels per cm. */
 	foam: (ctx: Brush, x: number, y: number, k: number, phase?: number) => void;
+	/** The same seen from above, in cm around the shoulders. */
+	wake: (ctx: Brush, phase?: number) => void;
 }>;

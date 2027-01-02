@@ -22,12 +22,21 @@
 	import RideOptions from './RideOptions.svelte';
 	import StartShelf from './StartShelf.svelte';
 	import { RideSession } from '$lib/contexts/riding/ui/ride-session.svelte';
-	import { application, devices, outdoor, screenWake, selectedSport } from '$lib/composition';
+	import {
+		application,
+		chosenPerson,
+		devices,
+		outdoor,
+		screenWake,
+		selectedSport
+	} from '$lib/composition';
 	import { StartChoices } from './start-choices.svelte';
 	import { UnsavedRides } from './unsaved-rides.svelte';
 	import { loadShelf, type ShelfRecord, type ShelfState } from './shelf';
 	import { prepareRide } from './prepare-ride';
 
+	/** The man or the woman on the records, as chosen on the Athlete page. */
+	const who = chosenPerson();
 	/** Opt-in tiles from Settings, read once per visit; null keeps the offline grid. */
 	const tiles = basemapTiles();
 	/** The active language's words; the layout re-mounts this page on a switch. */
@@ -323,6 +332,7 @@
 			}
 			showSport={!link}
 			{optionsLabel}
+			{who}
 			onplay={play}
 			onoptions={() => {
 				refusal = null;

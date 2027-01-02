@@ -809,22 +809,19 @@ test('the season hill shows you on your way, in the land of the goal', async ({ 
 	await seed(page);
 	const hill = sidePanel(page).locator('.hill');
 	await expect(hill.getByRole('img', { name: 'Your season as a climb' })).toBeVisible();
-	// Week 7 of 17: past the start, not yet halfway. The hill animates on load and a cold
-	// runner may not have laid the SVG out yet, so read both boxes inside one poll: the
-	// marker node can be replaced between two reads, which used to fail on a null box.
-	const meMarker = hill.locator('[data-is="me"]');
-	await expect
-		.poll(
-			async () => {
-				const box = await hill.boundingBox();
-				const me = await meMarker.boundingBox();
-				if (!box || !me) return false;
-				const share = (me.x + me.width / 2 - box.x) / box.width;
-				return share > 0.3 && share < 0.5;
-			},
-			{ timeout: 30_000 }
-		)
-		.toBe(true);
+	// Week 7 of 17: past the start, not yet halfway. The canvas says where you are on it once the land
+	// and the picture of you are there, and then it has many colors.
+	const land = hill.locator('canvas');
+	await expect(land).toHaveAttribute('data-at', /^0\.[34]/, { timeout: 30_000 });
+	expect(
+		await land.evaluate((canvas: HTMLCanvasElement) => {
+			const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+			const colors = new Set<number>();
+			for (let i = 0; i < data.length; i += 64)
+				colors.add((data[i]! << 16) | (data[i + 1]! << 8) | data[i + 2]!);
+			return colors.size;
+		})
+	).toBeGreaterThan(200);
 });
 
 test('the land is drawn and follows the road, also after a change of size', async ({ page }) => {

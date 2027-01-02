@@ -1430,3 +1430,6 @@ function heather(g, v, at, count, size = 1) {
 			}
 		});
 }
+
+/** The parts of a landscape that the lands of the goals use too. */
+export const GROUND = { behind, peaks, between, plus, front, beds };

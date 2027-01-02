@@ -26,6 +26,8 @@ const POSES = {
 	stands: { box: [-92, -196, 184, 210], middle: 0, head: [4, 160] },
 	swim: { box: [-166, -52, 262, 116], middle: 0, head: [30, 5], moves: true },
 	row: { box: [-262, -136, 524, 186], middle: 0, head: [-8, 98], moves: true },
+	above: { box: [-166, -76, 262, 152], middle: 0, head: [34, 0], moves: true },
+	machine: { box: [-90, -136, 180, 136], middle: 0, head: [-8, 100] },
 	rest: { box: [-180, -186, 360, 200], middle: 0, head: [-52, 100] }
 };
 /** How many pictures one turn has, and how many lie beside each other. */
@@ -123,5 +125,42 @@ const foam = (ctx, x, y, k, phase = 0) => {
 	});
 };
 
+/**
+ * The white water around a swimmer seen from above, in cm around the shoulders: the kick, the two waves
+ * that open behind the head, and the hand that goes in.
+ */
+const wake = (ctx, phase = 0) => {
+	const roll = dice(31);
+	// The waves: soft bands that open up and grow weaker behind you.
+	for (const side of [-1, 1])
+		for (const [from, long, wide, a] of [
+			[44, 150, 7, 0.5],
+			[20, 130, 4, 0.34]
+		])
+			range(26, (i) => {
+				const t = i / 25;
+				const x = from - long * t;
+				const y = side * (13 + 42 * t ** 0.72) + Math.sin(i * 0.9 + phase * 12) * 1.1;
+				const r = wide * (0.45 + 0.55 * Math.sin(Math.PI * (0.12 + t * 0.88)));
+				ctx.fillStyle = `rgb(255 255 255/${a * (1 - t) ** 0.8})`;
+				dot(ctx, x, y, r * 1.5, r * 0.42);
+			});
+	for (const [cx, cy, wide, high, many, size] of [
+		[-142, 0, 26, 24, 54, 6],
+		[-178, 0, 30, 15, 26, 4],
+		[42, 2, 9, 16, 12, 3]
+	])
+		range(many, () => {
+			const a = roll() * 2 * Math.PI;
+			const far = Math.sqrt(roll()) * (0.72 + 0.28 * Math.sin((roll() + phase) * 2 * Math.PI));
+			const r = size * (0.35 + roll() * 0.7);
+			const [x, y] = [cx + Math.cos(a) * far * wide, cy + Math.sin(a) * far * high];
+			ctx.fillStyle = 'rgb(190 232 240/.8)';
+			dot(ctx, x, y + r * 0.3, r, r * 0.9);
+			ctx.fillStyle = 'rgb(255 255 255/.92)';
+			dot(ctx, x - r * 0.1, y - r * 0.1, r * 0.86, r * 0.76);
+		});
+};
+
 /** The poses of you from the side, and the white water around a swimmer. */
-export const SIDES = { POSES, pose, draw, ride, foam };
+export const SIDES = { POSES, pose, draw, ride, foam, wake };

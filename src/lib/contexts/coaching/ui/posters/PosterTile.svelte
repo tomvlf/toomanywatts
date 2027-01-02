@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	import Drawing from '$lib/ui/art/Drawing.svelte';
+	import type { Person } from '$lib/ui/art/figure-files';
+	import { paintCard } from '$lib/ui/art/scenes';
 	import { paint } from '$lib/ui/poster/shapes';
-	import { drawPoster } from './land';
-	import { tone, type PosterId } from './poster';
+	import { POSTERS, tone, type PosterId } from './poster';
 
 	/** A goal as its poster: a button in the plan setup, a link to the coach on Home. */
 	let {
@@ -14,6 +14,7 @@
 		pressed,
 		disabled = false,
 		transition = null,
+		who,
 		onclick
 	}: {
 		/** The poster to draw. */
@@ -30,6 +31,8 @@
 		disabled?: boolean;
 		/** The name that lets the poster grow into the picture; null without that movement. */
 		transition?: string | null;
+		/** Man or woman, as chosen on the Athlete page. */
+		who: Person;
 		/** Called when the button is pressed. */
 		onclick?: () => void;
 	} = $props();
@@ -37,42 +40,45 @@
 	/** The tile's width and height in pixels; 0 until it is measured. */
 	let w = $state(0);
 	let h = $state(0);
-	/** The drawing, as text; empty until it is made. */
-	let drawn = $state('');
+	/** The canvas in the tile. */
+	let canvas = $state<HTMLCanvasElement>();
+	/** The name and the note on it. */
+	let named = $state<HTMLElement>();
+	let noted = $state<HTMLElement>();
 
 	/** The colors of this poster. */
 	const look = $derived(
 		`--own-sky:${paint(tone(art, 'sky'))};--own-ink:${paint(tone(art, 'ink'))}`
 	);
 
-	// Posters at once are heavy, so each tile draws in its own task, after it is measured.
 	$effect(() => {
-		if (!w || !h) return;
+		const target = canvas;
+		if (!target || !w || !h) return;
 		let active = true;
-		drawn = '';
-		const timer = setTimeout(() => {
-			void drawPoster(art, w, h).then(
-				(text) => {
-					if (active) drawn = text;
-				},
-				() => {
-					if (active) drawn = '';
-				}
-			);
-		}, 0);
+		// The picture leaves room for the words; a small tile hides its note.
+		const title = Math.max(
+			...[named, noted].map((line) => (line ? line.offsetTop + line.offsetHeight : 0))
+		);
+		const q = Math.min(2, Math.max(1, devicePixelRatio || 1));
+		paintCard({ goal: POSTERS[art].palette, w, h, q, title }, who).then(
+			(picture) => {
+				if (!active) return;
+				[target.width, target.height] = [picture.width, picture.height];
+				target.getContext('2d')!.drawImage(picture, 0, 0);
+			},
+			// Without the painting the color of the sky stays.
+			() => undefined
+		);
 		return () => {
 			active = false;
-			clearTimeout(timer);
 		};
 	});
 </script>
 
 {#snippet picture()}
-	{#if drawn && w && h}
-		<Drawing art={drawn} box={[0, 0, w, h]} class="fill" />
-	{/if}
-	<b>{name}</b>
-	{#if note}<small>{note}</small>{/if}
+	<canvas bind:this={canvas} aria-hidden="true"></canvas>
+	<b bind:this={named}>{name}</b>
+	{#if note}<small bind:this={noted}>{note}</small>{/if}
 {/snippet}
 
 <!-- `poster` is a stable class: the setup restyles its tiles per step. -->
@@ -124,8 +130,8 @@
 		text-align: left;
 		text-decoration: none;
 	}
-	/* The drawing fills the tile exactly; it was made for this box. */
-	.poster :global(.fill) {
+	/* The painting fills the tile exactly; it was made for this box. */
+	canvas {
 		position: absolute;
 		z-index: -1;
 		inset: 0;

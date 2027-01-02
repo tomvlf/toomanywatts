@@ -3,12 +3,25 @@
  * @file Paints whole landscapes away from the page, because one takes longer than a page may wait. It
  * knows nothing about the athlete: only the name of a place, sizes, and the address of a picture.
  */
+import { EMPTYLANDS, type EmptyScene } from './empty-lands.js';
+import { GOALSCENE, type CardScene } from './goal-scene.js';
+import { GOALSEASON, type SeasonScene } from './goal-season.js';
+import { POOLLANE, type LaneScene } from './pool-lane.js';
+import { ROUTELAND, type RouteScene } from './route-land.js';
 import { SCENE, type DayScene, type HedgeScene, type MiniScene, type SlideScene } from './scene.js';
 import type { TimeScene } from './time.js';
+import { TURNTABLE, type DeckScene, type LabelScene } from './turntable.js';
 
 /** What the page asks for. */
 export type SceneAsks =
 	| Readonly<{ id: number; kind: 'day'; scene: DayScene; bike: string | null }>
+	| Readonly<{ id: number; kind: 'card'; scene: CardScene; you: string }>
+	| Readonly<{ id: number; kind: 'season'; scene: SeasonScene }>
+	| Readonly<{ id: number; kind: 'deck'; scene: DeckScene }>
+	| Readonly<{ id: number; kind: 'label'; scene: LabelScene; you: string }>
+	| Readonly<{ id: number; kind: 'lane'; scene: LaneScene }>
+	| Readonly<{ id: number; kind: 'empty'; scene: EmptyScene; figures: readonly string[] }>
+	| Readonly<{ id: number; kind: 'route'; scene: RouteScene }>
 	| Readonly<{ id: number; kind: 'hedge'; scene: HedgeScene }>
 	| Readonly<{ id: number; kind: 'mini'; scene: MiniScene }>
 	| Readonly<{ id: number; kind: 'slide'; scene: SlideScene }>
@@ -28,6 +41,14 @@ async function read(url: string): Promise<ImageBitmap | null> {
 
 /** Paints what is asked. */
 async function paint(ask: SceneAsks): Promise<OffscreenCanvas[]> {
+	if (ask.kind === 'card') return [GOALSCENE.card(ask.scene, await read(ask.you))];
+	if (ask.kind === 'season') return GOALSEASON.paint(ask.scene);
+	if (ask.kind === 'deck') return [TURNTABLE.deck(ask.scene)];
+	if (ask.kind === 'label') return [TURNTABLE.over(ask.scene, await read(ask.you))];
+	if (ask.kind === 'lane') return [POOLLANE.lane(ask.scene)];
+	if (ask.kind === 'empty')
+		return [EMPTYLANDS.paint(ask.scene, await Promise.all(ask.figures.map(read)))];
+	if (ask.kind === 'route') return ROUTELAND.paint(ask.scene);
 	if (ask.kind === 'hedge') return [SCENE.hedge(ask.scene)];
 	if (ask.kind === 'mini') return [SCENE.mini(ask.scene)];
 	if (ask.kind === 'slide') return SCENE.slide(ask.scene);

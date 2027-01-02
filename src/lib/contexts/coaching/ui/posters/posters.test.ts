@@ -2,8 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GOAL_TEMPLATES } from '../../domain/services/goal-templates';
-import { GOALS } from '$lib/ui/art/goals.js';
-import { drawPoster, landOf, loadLand } from './land';
+import { goalSport } from '$lib/ui/art/goal-names';
 import { POSTERS, planArt, posterFor, posterGoals, tone, type PosterId } from './poster';
 
 const css = readFileSync('src/routes/base.css', 'utf8');
@@ -65,21 +64,9 @@ it('gives a saved plan the art of its goal, and one without a known goal the art
 	expect(art({})).toBe('fitness');
 });
 
-it('loads water posters and land only for the goals that have them', async () => {
-	expect(await loadLand('gran-fondo')).toBe(GOALS.fondo);
-	expect(landOf('gran-fondo')).toBe(GOALS.fondo);
-	// Not the mountains of another goal while the lake is on its way.
-	expect(landOf('open-water-3')).toBeNull();
-	const look = await loadLand('open-water-3');
-	expect(landOf('open-water-3')).toBe(look);
-	expect(look).toMatchObject({ sport: 'swim' });
-	expect(look.season).toBeTypeOf('function');
-	expect(await drawPoster('swim-1500', 174, 140)).toContain('<');
-	for (const id of ['row-2000', 'head-race', 'row-half'] as const) {
-		expect(await loadLand(id)).toMatchObject({ sport: 'row' });
-		expect(await drawPoster(id, 174, 140)).toContain('<');
-	}
-	expect(await drawPoster('gran-fondo', 174, 140)).toContain('<');
+it('goes to every goal in the sport of its template', () => {
+	for (const { id, art, template } of posterGoals(GOAL_TEMPLATES))
+		if (template) expect(goalSport(POSTERS[art].palette), id).toBe(template.sport);
 });
 
 describe('poster colors', () => {

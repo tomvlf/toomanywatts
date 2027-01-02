@@ -8,9 +8,8 @@ nothing; it remembers where you are.
 	import { phrase } from '$lib/ui/phrases';
 	import { tick } from 'svelte';
 	import BackButton from '$lib/ui/BackButton.svelte';
-	import type { HomePerson } from '$lib/ui/art/home.js';
-	import { waterDrawing } from '$lib/ui/art/water-load';
-	import type { WATERPOSTERS } from '$lib/ui/art/water-posters.js';
+	import type { Person } from '$lib/ui/art/figure-files';
+	import { sidePictures } from '$lib/ui/art/side-pictures';
 	import { messages } from '../messages';
 	import PoolLane from './PoolLane.svelte';
 	import type { PoolLane as Lane } from './pool-lanes';
@@ -38,7 +37,7 @@ nothing; it remembers where you are.
 		/** The step that is next; the number of steps when all are done. */
 		now: number;
 		/** Man or woman, as chosen on the Athlete page. */
-		who: HomePerson;
+		who: Person;
 		/** Whether the screen is kept on. */
 		awake: boolean;
 		/** What went wrong, in words. */
@@ -61,11 +60,8 @@ nothing; it remembers where you are.
 	const finished = $derived(now >= lanes.length);
 	/** The row of buttons under the lanes. */
 	let footer = $state<HTMLElement>();
-	/** The drawings of the pool. */
-	let art = $state.raw<typeof WATERPOSTERS | null>(null);
-	$effect(() => {
-		void waterDrawing('swim', 'posters').then((loaded) => (art = loaded));
-	});
+	/** The pictures of you in the water. */
+	const you = sidePictures();
 
 	/** Goes to the next step; after the last one the focus moves to the button that took its place. */
 	async function next() {
@@ -99,7 +95,7 @@ nothing; it remembers where you are.
 	{#if problem}<p role="alert">{phrase(problem)}</p>{/if}
 	<ol>
 		{#each lanes as lane, at (at)}
-			<PoolLane {lane} {at} {now} {who} {art} {onpick} />
+			<PoolLane {lane} {at} {now} {who} {you} {onpick} />
 		{/each}
 	</ol>
 	<footer bind:this={footer}>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { POINTS, between, outline, phaseSpans, ridge, sketch } from './ridge';
+import { POINTS, between, outline, phaseSpans, ridge, sketch, heightAt } from './ridge';
 
 describe('outline', () => {
 	it('draws the biggest week highest and a goal that is out of reach lower than full height', () => {
@@ -42,9 +42,17 @@ describe('ridge', () => {
 			expect(Math.max(...drawn.ys)).toBeLessThan(h - 24);
 			expect(drawn.x(0)).toBe(20);
 			expect(drawn.x(POINTS - 1)).toBe(w - 20);
-			for (const d of [drawn.road, ...drawn.layers]) expect(d).not.toMatch(/NaN|undefined/);
+			expect(drawn.ys.every(Number.isFinite)).toBe(true);
 		}
 	});
+});
+
+it('knows how high the hill is anywhere in the picture, and is flat beside it', () => {
+	const ys = [50, 30, 40];
+	expect(heightAt(ys, 20, 240, 20)).toBe(50);
+	expect(heightAt(ys, 70, 240, 20)).toBe(40);
+	expect(heightAt(ys, 120, 240, 20)).toBe(30);
+	expect([heightAt(ys, 0, 240, 20), heightAt(ys, 240, 240, 20)]).toEqual([50, 40]);
 });
 
 it('names the stretches of a season, with recovery weeks inside them', () => {

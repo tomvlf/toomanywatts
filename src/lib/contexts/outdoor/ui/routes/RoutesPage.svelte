@@ -29,7 +29,7 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 <script lang="ts">
 	import { phrase } from '$lib/ui/phrases';
 	import { onMount, tick } from 'svelte';
-	import { outdoor } from '$lib/composition';
+	import { chosenPerson, outdoor } from '$lib/composition';
 	import { formatKm, formatKmRange, formatNumber } from '$lib/shared-kernel/format';
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import { climbedBetween, type RouteSummary } from '../../application/dto';
@@ -53,6 +53,8 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 		ongoal: (id: string) => void;
 	} = $props();
 
+	/** Man or woman, as chosen on the Athlete page. */
+	const who = chosenPerson();
 	/** The active language's words; the layout re-mounts this page on a switch. */
 	const m = messages();
 
@@ -217,6 +219,7 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 			to={steps ? part.to / steps : 1}
 			top={words}
 			{way}
+			{who}
 		/>
 		{#if routes}
 			<div class="words" bind:offsetHeight={words}>

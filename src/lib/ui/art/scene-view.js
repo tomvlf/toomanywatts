@@ -73,5 +73,30 @@ const stoneAt = (v, x, water) => ({
 	s: clamp(v.k, 0.85, 1.4)
 });
 
+/**
+ * How large things are in the picture of a whole season: a wide picture has larger trees, the small card
+ * smaller ones. `k` is the size of you in it, in pixels per cm; a boat is long, so it is smaller.
+ */
+const seasonOf = ({ w, h, sport }) => {
+	const size = h < 220 ? 0.62 : w > 600 ? 1.35 : 1;
+	return { size, k: size * ({ swim: 0.44, row: 0.25 }[sport] ?? 0.4) };
+};
+/** Half the distance between the places where each sport touches the road or the water, in cm. */
+const REACH = { ride: 50, run: 34, swim: 70, row: 130 };
+/**
+ * You on the line `y` of a season at `x`: both wheels on the road, and the land never steeper than 22
+ * degrees, so nobody seems to fall off. `k` is pixels per cm.
+ */
+const onSeason = (y, { x, k, sport }) => {
+	const half = (REACH[sport] ?? REACH.ride) * k;
+	const [back, ahead] = [y(x - half), y(x + half)];
+	return {
+		k,
+		cx: x,
+		base: (back + ahead) / 2,
+		slope: clamp((back - ahead) / (half * 2), -0.4, 0.4)
+	};
+};
+
 /** What a landscape looks like and how it is measured. */
-export const VIEW = { LOOKS, peaksOf, tops, roadOf, stoneAt };
+export const VIEW = { LOOKS, peaksOf, tops, roadOf, stoneAt, seasonOf, onSeason };

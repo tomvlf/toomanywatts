@@ -300,6 +300,25 @@ const rows = (phase, her) => {
 	};
 };
 
+/** The same stroke on a rowing machine: both hands on one short bar, right ahead of you. */
+const pulls = (phase, her) => {
+	const k = her ? 0.95 : 1;
+	const now = rows(phase, her);
+	const { points: at } = now;
+	const bar = [0, 1, 2].map((n) => (at.wr[n] + at.wr[n + 3]) / 2);
+	const p = empty();
+	for (const [i, s] of SIDES.entries()) {
+		const sh = at.sh.slice(i * 3, i * 3 + 3);
+		const wrist = [s * 10, bar[1] + 3, bar[2]];
+		const [el, wr] = reachFor(sh, wrist, 30 * k, 27 * k, [s * 0.7, -1, 0.5]);
+		p.el.push(el);
+		p.wr.push(wr);
+		hand(p, [0, -0.25, -1], [-s, 0, 0], [0, -1, 0]);
+	}
+	for (const name of ['el', 'wr', 'hand', 'thumb', 'palm']) at[name] = p[name].flat();
+	return now;
+};
+
 /** A day off: on your back in a hammock, one arm behind your head and one over the edge. */
 const rests = (_, her) => {
 	const k = her ? 0.96 : 1;
@@ -365,6 +384,16 @@ export const SIDE = {
 		moving: 1.9,
 		at: swims
 	},
+	'side-above': {
+		parts: [...BODY, 'athlete'],
+		outfit: 2,
+		defs: { PITCH: '1.05', GROUND: '0.0', WET: '' },
+		box: [-166, -76, 262, 152],
+		period: 110,
+		still: 0.46,
+		moving: 2.2,
+		at: swims
+	},
 	'side-row': {
 		parts: [...BODY, 'boat', 'athlete'],
 		outfit: 3,
@@ -374,6 +403,15 @@ export const SIDE = {
 		still: 0.14,
 		moving: 1.5,
 		at: rows
+	},
+	'side-machine': {
+		parts: [...BODY, 'athlete'],
+		outfit: 3,
+		defs: { PITCH: '0.07', GROUND: '0.0' },
+		box: [-90, -136, 180, 136],
+		period: 350,
+		still: 0.2,
+		at: pulls
 	},
 	'side-rest': {
 		parts: [...BODY, 'rest', 'athlete'],

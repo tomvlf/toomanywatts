@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Land for the other pages of the app: mountains with a sunny and a shaded side, roads that run
 // away from you, and what stands beside them. A landscape is drawn in the pixels of its page; what
-// stands in it (a house, a tree, an arch) is drawn in centimetres on [0, 0] and scaled. Load after
-// people.js.
+// stands in it (a house, a tree, an arch) is drawn in centimetres on [0, 0] and scaled.
 // Copied from docs/prototypes/home/lands.js by proposals/your-rider-in-the-whole-app/port.mjs.
 import { D } from './draw.js';
 import { F } from './figures.js';
@@ -358,7 +357,6 @@ export const L = (() => {
 		heightOf,
 		view,
 		ride,
-		shadeDown,
 		sky,
 		sun,
 		waves,
