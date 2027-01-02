@@ -8,7 +8,7 @@ import { SIDES } from './sides.js';
 import { VIEW } from './scene-view.js';
 import { P } from './places.js';
 
-const { bush, clamp, cloud, lerp, range } = KIT;
+const { bush, clamp, cloud, glass, lerp, range, shadow } = KIT;
 /** An empty canvas of `w` by `h` pixels of the page, with `q` canvas pixels for each of them. */
 const empty = (w, h, q) => {
 	const canvas = new OffscreenCanvas(
@@ -157,6 +157,72 @@ const day = ({ place, view, high, done, held, absent }, bike) => {
 		near
 	].map(trim);
 };
+/** Colors what is painted red, for an all-out effort on the water. */
+const blush = (ctx, w, h) => {
+	ctx.save();
+	ctx.globalCompositeOperation = 'source-atop';
+	ctx.fillStyle = glass('#ff3d2e', 0.24);
+	ctx.fillRect(0, 0, w, h);
+	ctx.restore();
+};
+/** A white stone with a yellow head, as beside French roads; on the water a buoy. */
+const stone = (g, v, x, water) => {
+	const { ctx } = g;
+	const { y, s } = VIEW.stoneAt(v, x, water);
+	const [w, h] = [32 * s, 40 * s];
+	/** One filled oval. */
+	const oval = (cx, cy, rx, ry, color, turn = 0) => {
+		ctx.fillStyle = color;
+		ctx.beginPath();
+		ctx.ellipse(cx, cy, rx, ry, turn, 0, 7);
+		ctx.fill();
+	};
+	if (water) {
+		oval(x, y + 2, w * 0.66, 4 * s, glass('#0b2c44', 0.25));
+		oval(x, y - h * 0.34, w * 0.58, h * 0.42, '#f0603a');
+		return oval(x + w * 0.2, y - h * 0.54, w * 0.22, h * 0.1, glass('#ffd9b8', 0.55), 0.3);
+	}
+	shadow(g, x, y, w * 0.8);
+	ctx.save();
+	ctx.beginPath();
+	ctx.moveTo(x - w / 2, y);
+	ctx.lineTo(x - w / 2, y - h * 0.62);
+	ctx.bezierCurveTo(x - w / 2, y - h * 1.1, x + w / 2, y - h * 1.1, x + w / 2, y - h * 0.62);
+	ctx.lineTo(x + w / 2, y);
+	ctx.clip();
+	ctx.fillStyle = '#fbf7ec';
+	ctx.fillRect(x - w, y - h * 0.62, w * 2, h);
+	ctx.fillStyle = '#f2b632';
+	ctx.fillRect(x - w, y - h * 1.2, w * 2, h * 0.6);
+	ctx.fillStyle = glass('#5a4a52', 0.16);
+	ctx.fillRect(x - w / 2, y - h * 0.6, w * 0.14, h);
+	ctx.restore();
+};
+/**
+ * The land of the Library in two layers, behind you and in front of you. At the foot it turns into the
+ * plain ground `floor`, 24 pixels before the end. `red` colors the water for an all-out effort.
+ */
+const slide = ({ place, view, stones, water, red, floor }) => {
+	const v = { ...view, y: VIEW.roadOf(view) };
+	const { list, road } = PLACES[place](v);
+	const { w, h, q } = v;
+	if (red) for (const { canvas } of list) blush(canvas.getContext('2d'), w, h);
+	const g = { ctx: list[road - 1].canvas.getContext('2d'), sun: 1, q, w, h };
+	for (const x of stones) stone(g, v, x, water);
+	/** Some sheets on top of each other in one picture. */
+	const join = (sheets) => {
+		const made = empty(w, h, q);
+		for (const { canvas } of sheets) made.ctx.drawImage(canvas, 0, 0, w, h);
+		return made;
+	};
+	const [back, front] = [join(list.slice(0, road)), join(list.slice(road))];
+	const fade = front.ctx.createLinearGradient(0, h - 64, 0, h - 24);
+	fade.addColorStop(0, `${floor}00`);
+	fade.addColorStop(1, floor);
+	front.ctx.fillStyle = fade;
+	front.ctx.fillRect(0, h - 64, w, 65);
+	return [back.canvas, trim(front)];
+};
 /** The bushes that hide the place where two days meet, on ground of this color. */
 const hedge = ({ k, q, floor }) => {
 	const size = clamp(k / 1.7, 0.8, 1.3);
@@ -181,7 +247,7 @@ const finish = (ctx, x, foot, high) => {
  * A small picture of a place, `w` by `h` pixels of the page with `q` canvas pixels for each. It shows
  * the middle of a larger picture, so that trees and mountains keep their size.
  */
-const mini = ({ place, peaks, w, h, q }) => {
+const mini = ({ place, peaks, w, h, q, red }) => {
 	const [W, H] = [Math.max(260, (300 * w) / h), 300];
 	const swims = place.startsWith('swim');
 	const k = place === 'rest' ? 0.62 : 0.9;
@@ -214,9 +280,10 @@ const mini = ({ place, peaks, w, h, q }) => {
 			w,
 			h
 		);
+	if (red) blush(ctx, w, h);
 	if (goal) finish(ctx, w * 0.36, h * 0.9, h * 0.66);
 	return canvas;
 };
 
 /** The painting of whole landscapes. */
-export const SCENE = { day, hedge, mini };
+export const SCENE = { day, hedge, mini, slide };

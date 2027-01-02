@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { Brush } from './paint.js';
+import type { SceneView } from './scene-view.js';
 
 /** Every way you can be seen from the side. */
 export type SidePose =
@@ -36,6 +37,18 @@ export const SIDES: Readonly<{
 	pose: (sport: string, effort: string) => SidePose;
 	/** Copies the still picture, or with a `phase` one moment from the sheet with a whole turn. */
 	draw: (ctx: Brush, name: SidePose, picture: ImageBitmap, phase?: number | null) => void;
+	/** Puts you on the road or the water of a view, along its slope; nothing without a picture. */
+	ride: (
+		ctx: Brush,
+		v: SceneView,
+		you: Readonly<{
+			figure: SidePose;
+			picture: ImageBitmap | null;
+			phase?: number | null;
+			x?: number;
+			y?: number;
+		}>
+	) => void;
 	/** The white water around a swimmer whose shoulders are at [x, y]; `k` is pixels per cm. */
 	foam: (ctx: Brush, x: number, y: number, k: number, phase?: number) => void;
 }>;

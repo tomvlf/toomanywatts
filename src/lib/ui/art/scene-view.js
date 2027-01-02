@@ -55,11 +55,19 @@ const tops = (v) => {
 		return { x: p.x * v.w, y: v.hz - high, half, high, hard: p.hard };
 	});
 };
-/** The road of a view: how high it lies at a place across the page. */
+/**
+ * The road of a view: how high it lies at a place across the page. It goes up by `slope`, and with a
+ * `roll` also gently up and down.
+ */
 const roadOf =
-	({ base, cx, slope }) =>
+	({ base, cx, slope, roll = 0, w }) =>
 	(x) =>
-		base - (x - cx) * slope;
+		base - (x - cx) * slope - (roll && roll * Math.sin((x / w) * Math.PI * 3.4 + 0.6));
+/** The foot and the size of a milestone beside the road at `x`, or of a buoy on the water. */
+const stoneAt = (v, x, water) => ({
+	y: water ? v.hz + (v.base - v.hz) * 0.58 : roadOf(v)(x) - 13 * v.k,
+	s: clamp(v.k, 0.85, 1.4)
+});
 
 /** What a landscape looks like and how it is measured. */
-export const VIEW = { LOOKS, peaksOf, tops, roadOf };
+export const VIEW = { LOOKS, peaksOf, tops, roadOf, stoneAt };

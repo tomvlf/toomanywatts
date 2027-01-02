@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /** @file The page's side of the landscapes: asks the worker for them and waits. */
-import type { DayScene, HedgeScene, MiniScene } from './scene.js';
+import type { DayScene, HedgeScene, MiniScene, SlideScene } from './scene.js';
 import type { SceneAnswers, SceneAsks } from './scene.worker';
 import { workerLine } from './worker-line';
 
@@ -12,6 +12,9 @@ const ask = workerLine<SceneAsks, SceneAnswers>(
 /** The land of a day on Home in three layers; `bike` is the address of the picture of the bike. */
 export const paintDay = async (scene: DayScene, bike: string | null): Promise<ImageBitmap[]> =>
 	(await ask({ kind: 'day', scene, bike })).pictures!;
+/** The land of the Library in two layers: behind you, and in front of you. */
+export const paintSlide = async (scene: SlideScene): Promise<ImageBitmap[]> =>
+	(await ask({ kind: 'slide', scene })).pictures!;
 /** The bushes that hide the place where two days meet. */
 export const paintHedge = async (scene: HedgeScene): Promise<ImageBitmap> =>
 	(await ask({ kind: 'hedge', scene })).pictures![0]!;

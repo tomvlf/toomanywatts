@@ -32,6 +32,8 @@ export type SceneView = Readonly<{
 	cx: number;
 	base: number;
 	slope: number;
+	/** How high the waves in the road are; none when it is missing. */
+	roll?: number;
 	/** The height of the horizon. */
 	hz: number;
 	/** The highest place for the mountains; the words are above it. */
@@ -45,5 +47,7 @@ export const VIEW: Readonly<{
 	tops: (
 		v: SceneView
 	) => readonly Readonly<{ x: number; y: number; half: number; high: number; hard: boolean }>[];
-	roadOf: (v: Pick<SceneView, 'base' | 'cx' | 'slope'>) => (x: number) => number;
+	roadOf: (v: Pick<SceneView, 'base' | 'cx' | 'slope' | 'roll' | 'w'>) => (x: number) => number;
+	/** The foot and the size of a milestone beside the road, or of a buoy on the water. */
+	stoneAt: (v: SceneView, x: number, water: boolean) => Readonly<{ y: number; s: number }>;
 }>;

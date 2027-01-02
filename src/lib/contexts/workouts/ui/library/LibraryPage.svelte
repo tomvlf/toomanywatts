@@ -243,7 +243,6 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 </div>
 
 <style>
-	/* The numbers are the prototype's: docs/prototypes/library/1-time-and-legs.html. */
 	.library {
 		display: flex;
 		flex-direction: column;
@@ -356,7 +355,8 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 		.page {
 			flex: 1;
 			display: grid;
-			grid-template-columns: minmax(26rem, 5fr) 7fr;
+			/* The land gets the width; the workouts fit a column. */
+			grid-template-columns: 1fr 26rem;
 		}
 		.answer {
 			margin: 0;
@@ -364,18 +364,7 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 			border-radius: 0;
 		}
 		.hero .shape {
-			height: 26dvh;
-		}
-		.hero b,
-		.hero em {
-			font-size: 2.5rem;
-		}
-		.act {
-			max-width: 28rem;
-		}
-		.more {
-			grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-			column-gap: 2rem;
+			height: 7rem;
 		}
 	}
 </style>

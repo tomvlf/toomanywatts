@@ -94,9 +94,13 @@ test('the road is the slider: drag, keys, another pick, and Back keeps the quest
 	const pick = page.getByRole('region', { name: 'Workouts' }).getByRole('link').first();
 	await expect(pick).toHaveAccessibleName(/, 1 h, \d+ load$/);
 
-	// The thumb is as wide as the rider, wherever the road takes it.
+	// The thumb is where you are on the road; the page says how much room the road leaves at its ends.
+	await expect(page.locator('.ask > canvas')).toHaveClass(/there/);
 	const box = (await time.boundingBox())!;
-	const at = (share: number) => box.x + 42 + share * (box.width - 84);
+	const edge = await time.evaluate((slider) =>
+		parseFloat(getComputedStyle(slider).getPropertyValue('--edge'))
+	);
+	const at = (share: number) => box.x + edge + share * (box.width - edge * 2);
 	const middle = box.y + box.height / 2;
 	await page.mouse.move(at(40 / 160), middle);
 	await page.mouse.down();

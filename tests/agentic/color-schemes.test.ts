@@ -283,7 +283,7 @@ describe('color schemes', () => {
 
 	it('keeps every goal poster readable', () => {
 		const { tokens } = base;
-		expect(posters).toHaveLength(16);
+		expect(posters).toHaveLength(15);
 		const failures = posters
 			.flatMap((name): [string, string][] => {
 				const [sky, ink, deep] = ['sky', 'ink', 'ground-3'].map(

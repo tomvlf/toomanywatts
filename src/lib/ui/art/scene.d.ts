@@ -14,6 +14,18 @@ export type DayScene = Readonly<{
 	/** Nobody was there: the place without its colors. */
 	absent: boolean;
 }>;
+/** The land of the Library, where you slide along the road. */
+export type SlideScene = Readonly<{
+	place: PlaceName;
+	view: SceneView;
+	/** Where the stones stand that count the hours, in pixels from the left. */
+	stones: readonly number[];
+	water: boolean;
+	/** An all-out effort on the water, which has no place of its own. */
+	red: boolean;
+	/** The plain ground at the foot. */
+	floor: string;
+}>;
 /** A small picture of a place. */
 export type MiniScene = Readonly<{
 	place: PlaceName;
@@ -21,6 +33,8 @@ export type MiniScene = Readonly<{
 	w: number;
 	h: number;
 	q: number;
+	/** An all-out effort on the water, which has no place of its own. */
+	red?: boolean;
 }>;
 /** The bushes between two days: the size of you, the sharpness and the color of the ground. */
 export type HedgeScene = Readonly<{ k: number; q: number; floor: string }>;
@@ -29,6 +43,8 @@ export type HedgeScene = Readonly<{ k: number; q: number; floor: string }>;
 export const SCENE: Readonly<{
 	/** Three layers that end at the foot of the scene: far away, near, and in front of you. */
 	day: (scene: DayScene, bike: ImageBitmap | null) => OffscreenCanvas[];
+	/** Two layers: behind you, and in front of you. */
+	slide: (scene: SlideScene) => OffscreenCanvas[];
 	hedge: (scene: HedgeScene) => OffscreenCanvas;
 	mini: (scene: MiniScene) => OffscreenCanvas;
 }>;

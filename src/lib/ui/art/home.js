@@ -156,31 +156,6 @@ const words = ({ look, view: v, figure, free, water, sport }, { sign, says, reac
 	return { board, bubble, tops: tops.map(({ x, y: top }) => ({ x, y: top - 5 })), taken };
 };
 
-/** Your place on the road: the canvas in cm with [0, 0] under you, turned along the slope. */
-const onRoad = (ctx, v, x, height, paint) => {
-	ctx.save();
-	ctx.translate(x, height);
-	ctx.rotate(-Math.atan(v.slope));
-	ctx.scale(v.k, v.k);
-	paint();
-	ctx.restore();
-};
-/** Draws you, and for a boat also the mirror image in the water. `aside` is pixels from your place. */
-const you = (ctx, { view: v }, { figure, picture, phase = null, aside = 0, height }) => {
-	if (!picture) return;
-	const x = v.cx + aside;
-	const y = height ?? VIEW.roadOf(v)(x);
-	onRoad(ctx, v, x, y, () => {
-		if (figure === 'row') {
-			ctx.save();
-			ctx.scale(1, -1);
-			ctx.globalAlpha *= 0.28;
-			SIDES.draw(ctx, figure, picture, phase);
-			ctx.restore();
-		}
-		SIDES.draw(ctx, figure, picture, phase);
-	});
-};
 /** The white water around a swimmer, over the surface. */
 const foam = (ctx, { view: v }, figure, phase = 0, aside = 0) => {
 	if (figure === 'swim') SIDES.foam(ctx, v.cx + aside, VIEW.roadOf(v)(v.cx + aside), v.k, phase);
@@ -230,7 +205,7 @@ const still = (ctx, now, { layers, picture, board = null, phase = null, aside = 
 	put(ctx, now, near);
 	if (board) pole(ctx, now, board);
 	const figure = phase === null ? now.figure : (MOVING[now.figure] ?? now.figure);
-	you(ctx, now, { figure, picture, phase, aside });
+	SIDES.ride(ctx, now.view, { figure, picture, phase, x: now.view.cx + aside });
 	put(ctx, now, front);
 	if (picture) foam(ctx, now, figure, phase ?? 0, aside);
 	if (now.look.done && phase === null) confetti(ctx, now);
@@ -288,14 +263,14 @@ const between = (ctx, from, to, { t, phase, hedge }) => {
 	const mine = t < 0.5 ? from : to;
 	/** A value of both days, on its way from one to the other. */
 	const mix = (name) => a.view[name] + (v[name] - a.view[name]) * t;
-	const mid = { ...mine.now, view: { ...v, k: mix('k'), cx: mix('cx'), slope: mix('slope') } };
+	const mid = { ...v, k: mix('k'), cx: mix('cx'), slope: mix('slope') };
 	const figure = MOVING[mine.now.figure] ?? mine.now.figure;
-	const height = VIEW.roadOf(a.view)(mid.view.cx) * (1 - t) + VIEW.roadOf(v)(mid.view.cx) * t;
-	if (mine.moves) you(ctx, mid, { figure, picture: mine.moves, phase, height });
+	const height = VIEW.roadOf(a.view)(mid.cx) * (1 - t) + VIEW.roadOf(v)(mid.cx) * t;
+	if (mine.moves) SIDES.ride(ctx, mid, { figure, picture: mine.moves, phase, y: height });
 	else {
 		// A day without movement, such as the hammock: it fades with its own day.
 		ctx.globalAlpha = Math.abs(2 * t - 1);
-		you(ctx, mine.now, { figure: mine.now.figure, picture: mine.picture });
+		SIDES.ride(ctx, mine.now.view, { figure: mine.now.figure, picture: mine.picture });
 		ctx.globalAlpha = 1;
 	}
 	if (rolls) {
@@ -309,7 +284,7 @@ const between = (ctx, from, to, { t, phase, hedge }) => {
 	ctx.globalAlpha = fadeIn;
 	put(ctx, b, bFront);
 	ctx.globalAlpha = 1;
-	if (mine.moves) foam(ctx, { view: { ...mid.view, base: height } }, figure, phase);
+	if (mine.moves) foam(ctx, { view: { ...mid, base: height } }, figure, phase);
 };
 
 /** The bottle in the bubble with the form, standing on [0, 0]; `full` is the water, from 0 to 1. */

@@ -11,9 +11,8 @@ canvas. When another day is chosen the land moves past and you ride on.
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { HOME, type HomeDay, type HomePerson, type HomeStage } from '$lib/ui/art/home.js';
 	import { figureUrl } from '$lib/ui/art/figure-files';
-	import { readPicture } from '$lib/ui/art/painter';
 	import { paintDay, paintHedge } from '$lib/ui/art/scenes';
-	import { SIDES } from '$lib/ui/art/sides.js';
+	import { sidePictures } from '$lib/ui/art/side-pictures';
 	import { messages } from '../messages';
 	import type { DayView } from './day-view';
 	import { labelsOn, type HillName } from './hills';
@@ -190,26 +189,8 @@ canvas. When another day is chosen the land moves past and you ride on.
 		};
 		step = requestAnimationFrame(next);
 	}
-	/** The pictures of you that were read last: two days often share them. */
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a store the picture does not follow
-	const read = new Map<string, Promise<ImageBitmap | null>>();
-	/** One picture of you, or null when it cannot be read: the land is there without it too. */
-	function pictureOf(name: string): Promise<ImageBitmap | null> {
-		const known = read.get(name);
-		if (known) return known;
-		const made = readPicture(figureUrl(name)).then(
-			([picture]) => picture!,
-			() => {
-				read.delete(name);
-				return null;
-			}
-		);
-		read.set(name, made);
-		// The standing and the moving pictures of three days.
-		const [oldest] = read.keys();
-		if (read.size > 6 && oldest !== undefined) read.delete(oldest);
-		return made;
-	}
+	/** The pictures of you; two days often share them. */
+	const you = sidePictures();
 	/** Asks for everything that a day needs, and shows it when it is there. */
 	async function prepare(now: HomeStage, name: string, day: number) {
 		const mine = ++asked;
@@ -217,16 +198,13 @@ canvas. When another day is chosen the land moves past and you ride on.
 		const inMotion = figure && (HOME.MOVING[figure] ?? figure);
 		const bike = now.scene.place === 'rest' ? figureUrl(`side-bike-${who}`) : null;
 		let moves: ImageBitmap | null = null;
-		const running =
-			inMotion && SIDES.POSES[inMotion].moves
-				? pictureOf(`side-${inMotion}-moves-${who}`).then((sheet) => (moves = sheet))
-				: null;
+		const running = inMotion && you.moves(inMotion, who).then((sheet) => (moves = sheet));
 		let layers: ImageBitmap[];
 		let picture: ImageBitmap | null;
 		try {
 			[layers, picture] = await Promise.all([
 				paintDay(now.scene, bike),
-				figure ? pictureOf(`side-${figure}-${who}`) : null,
+				figure ? you.still(figure, who) : null,
 				// On the way to another day you have to move; on opening that is only nice to have.
 				shown && shown.at !== day ? running : null
 			]);

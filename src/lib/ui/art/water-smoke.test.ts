@@ -1,32 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import type { Effort } from '$lib/shared-kernel/effort';
 import { ATHLETE } from './athlete.js';
 import { TIME } from './time.js';
-import { WATERLIB } from './water-library.js';
 import { WATERTIME } from './water-time.js';
 
-const efforts: readonly Effort[] = ['easy', 'medium', 'hard', 'all-out'];
-
 describe('water drawings execute with app-shaped inputs', () => {
-	it('draws every Library effort, rider, handle and overlay', () => {
-		const land = {
-			w: 390,
-			h: 700,
-			y: (x: number) => 420 - x * 0.35,
-			foot: 540,
-			floor: '#08303f',
-			s: 1
-		};
-		for (const effort of efforts) {
-			expect(WATERLIB.scene('swim', effort, land)).toContain('<');
-			expect(WATERLIB.rider('swim', effort, 'woman')).toContain('<');
-			expect(WATERLIB.stand('swim', effort, land, 180).move).toContain('translate');
-			expect(WATERLIB.over('swim', effort, land)).toContain('<');
-			expect(WATERLIB.FLOOR.swim[effort]).toMatch(/^#/);
-		}
-	});
-
 	it('draws the Athlete room of every sport around the labels that are there', () => {
 		const place = { wide: false, high: 420, z: 420 / 440, cx: 195, y: (v: number) => 270 + v };
 		for (const sport of ['ride', 'run', 'swim', 'row'] as const)

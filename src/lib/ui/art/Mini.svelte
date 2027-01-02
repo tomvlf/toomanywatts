@@ -13,6 +13,7 @@ Until it is there you see the color of its sky.
 		steps = null,
 		w,
 		h,
+		red = false,
 		class: own = ''
 	}: {
 		/** The landscape. */
@@ -22,6 +23,8 @@ Until it is there you see the color of its sky.
 		/** The size in pixels. */
 		w: number;
 		h: number;
+		/** An all-out effort on the water, which has no place of its own. */
+		red?: boolean;
 		/** The class that places it. */
 		class?: string;
 	} = $props();
@@ -33,7 +36,7 @@ Until it is there you see the color of its sky.
 		if (!target) return;
 		let active = true;
 		const q = Math.min(2, Math.max(1, devicePixelRatio || 1));
-		paintMini({ place, peaks: VIEW.peaksOf(steps ?? []), w, h, q }).then(
+		paintMini({ place, peaks: VIEW.peaksOf(steps ?? []), w, h, q, red }).then(
 			(picture) => {
 				if (!active) return;
 				[target.width, target.height] = [picture.width, picture.height];

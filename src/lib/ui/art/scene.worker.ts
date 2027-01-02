@@ -3,13 +3,14 @@
  * @file Paints whole landscapes away from the page, because one takes longer than a page may wait. It
  * knows nothing about the athlete: only the name of a place, sizes, and the address of a picture.
  */
-import { SCENE, type DayScene, type HedgeScene, type MiniScene } from './scene.js';
+import { SCENE, type DayScene, type HedgeScene, type MiniScene, type SlideScene } from './scene.js';
 
 /** What the page asks for. */
 export type SceneAsks =
 	| Readonly<{ id: number; kind: 'day'; scene: DayScene; bike: string | null }>
 	| Readonly<{ id: number; kind: 'hedge'; scene: HedgeScene }>
-	| Readonly<{ id: number; kind: 'mini'; scene: MiniScene }>;
+	| Readonly<{ id: number; kind: 'mini'; scene: MiniScene }>
+	| Readonly<{ id: number; kind: 'slide'; scene: SlideScene }>;
 /** What it gets back: the pictures, or why there are none. */
 export type SceneAnswers = Readonly<{ id: number; pictures?: ImageBitmap[]; error?: string }>;
 
@@ -27,6 +28,7 @@ async function read(url: string): Promise<ImageBitmap | null> {
 async function paint(ask: SceneAsks): Promise<OffscreenCanvas[]> {
 	if (ask.kind === 'hedge') return [SCENE.hedge(ask.scene)];
 	if (ask.kind === 'mini') return [SCENE.mini(ask.scene)];
+	if (ask.kind === 'slide') return SCENE.slide(ask.scene);
 	return SCENE.day(ask.scene, ask.bike === null ? null : await read(ask.bike));
 }
 

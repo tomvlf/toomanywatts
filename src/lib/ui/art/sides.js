@@ -4,6 +4,7 @@
 // still, and for the sports twelve pictures of one turn.
 import { D } from './draw.js';
 import { P } from './places.js';
+import { VIEW } from './scene-view.js';
 
 const { dice } = D;
 const { range } = P;
@@ -47,6 +48,27 @@ const draw = (ctx, name, picture, phase = null) => {
 	const [w, h] = [picture.width / COLUMNS, picture.height / (FRAMES / COLUMNS)];
 	const [x, y] = [(i % COLUMNS) * w, Math.floor(i / COLUMNS) * h];
 	ctx.drawImage(picture, x, y, w, h, place[0], place[1], place[2], place[3]);
+};
+/**
+ * Puts you on the road of the view `v`, turned along its slope, and a boat also upside down in the
+ * water. You are at `x`, or where the view says; `y` is for a road that is still changing.
+ */
+const ride = (ctx, v, { figure, picture, phase = null, x = v.cx, y }) => {
+	if (!picture) return;
+	const road = VIEW.roadOf(v);
+	ctx.save();
+	ctx.translate(x, y ?? road(x));
+	ctx.rotate(Math.atan((road(x + 8) - road(x - 8)) / 16));
+	ctx.scale(v.k, v.k);
+	if (figure === 'row') {
+		ctx.save();
+		ctx.scale(1, -1);
+		ctx.globalAlpha *= 0.28;
+		draw(ctx, figure, picture, phase);
+		ctx.restore();
+	}
+	draw(ctx, figure, picture, phase);
+	ctx.restore();
 };
 /** Paints a round spot, or a flat one. */
 const dot = (ctx, x, y, rx, ry = rx) => {
@@ -102,4 +124,4 @@ const foam = (ctx, x, y, k, phase = 0) => {
 };
 
 /** The poses of you from the side, and the white water around a swimmer. */
-export const SIDES = { POSES, pose, draw, foam };
+export const SIDES = { POSES, pose, draw, ride, foam };
