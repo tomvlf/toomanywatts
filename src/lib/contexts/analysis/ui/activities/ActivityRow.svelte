@@ -190,7 +190,7 @@
 	/* Beside the blocks: numbers in columns, as many as leave the title its room. */
 	@container activities (min-width: 900px) {
 		.log {
-			grid-template-columns: 2.4rem 36px minmax(0, 1fr) repeat(var(--columns, 2), 4.6rem);
+			grid-template-columns: 2.4rem 36px minmax(0, 1fr) var(--columns, 4.6rem 4.6rem);
 			gap: 0.6rem;
 		}
 		.log:hover {
@@ -208,25 +208,28 @@
 			display: block;
 		}
 	}
-	@container list (min-width: 620px) {
-		.climbing {
-			display: block;
+	/* Only then: without the blocks the row has no columns, however wide the list is. */
+	@container activities (min-width: 900px) {
+		@container list (min-width: 647px) {
+			.climbing {
+				display: block;
+			}
 		}
-	}
-	@container list (min-width: 702px) {
-		.load {
-			display: block;
+		@container list (min-width: 729px) {
+			.load {
+				display: block;
+			}
 		}
-	}
-	@container list (min-width: 786px) {
-		.power {
-			display: block;
+		@container list (min-width: 813px) {
+			.power {
+				display: block;
+			}
 		}
-	}
-	@container list (min-width: 951px) {
-		.speed,
-		.hr {
-			display: block;
+		@container list (min-width: 999px) {
+			.speed,
+			.hr {
+				display: block;
+			}
 		}
 	}
 </style>

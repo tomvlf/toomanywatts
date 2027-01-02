@@ -75,7 +75,8 @@
 	/** Up to twelve month names under the hill, each once; the shown one is underlined. */
 	const months = $derived(
 		monthNames(data.from, span).map(({ name, short }, m, all) => ({
-			short,
+			// Twelve names touch each other with the full stop that French adds.
+			short: short.replace(/\.$/, ''),
 			name,
 			on: Math.min(all.length - 1, Math.floor(((day - data.from) / span) * all.length)) === m
 		}))
@@ -188,12 +189,15 @@
 	.quick {
 		display: flex;
 		gap: 0.4rem;
-		margin-top: 0.6rem;
+		/* The words may use the room the badges on the hill need beside them. */
+		margin: 0.6rem -0.85rem 0;
 	}
 	.quick button {
-		flex: 1;
+		/* As wide as its words first, then a share of the rest: no language spills over the edge. */
+		flex: 1 1 auto;
 		min-height: 44px;
-		padding: 0;
+		padding: 0 0.3rem;
+		font-size: min(1rem, 4.2cqw);
 		border: 0;
 		border-radius: 99px;
 		background: var(--color-surface);
@@ -211,12 +215,14 @@
 	}
 	@container time (min-width: 43.25rem) {
 		.when {
-			padding: 1.5rem;
+			padding: 1.5rem 0.9rem;
 		}
 		.track {
 			height: 120px;
 		}
-		/* Twelve names share a narrow column here; a size smaller keeps them apart. */
+	}
+	/* Only a panel at its full width has room for twelve names; a size smaller keeps them apart. */
+	@container time (min-width: 57rem) {
 		.months {
 			font-size: 0.75rem;
 		}
@@ -227,7 +233,7 @@
 			display: none;
 		}
 	}
-	@container time (max-height: 43rem) {
+	@container time (max-height: 44rem) {
 		.when {
 			padding-block: 0.4rem 0.5rem;
 		}

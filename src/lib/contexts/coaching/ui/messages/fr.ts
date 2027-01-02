@@ -38,6 +38,7 @@ const RULE_WORDS: Readonly<Record<string, string>> = {
 export const fr: Messages = {
 	loading: 'Chargement…',
 	today: "Aujourd'hui",
+	today_narrow: () => 'Auj.',
 	tomorrow: 'Demain',
 	yesterday: 'Hier',
 	rest: 'Repos',
@@ -368,6 +369,10 @@ export const fr: Messages = {
 	training_days: "Jours d'entraînement",
 	day_kind_aria: (day, kind, hours) => `${day}, ${kind}, ${hours}`,
 	off: 'Inactif',
+	picker_easy: 'Facile',
+	picker_hard: 'Dur',
+	picker_long: 'Long',
+	picker_off: 'Non',
 
 	add_to_today: "Ajouter à aujourd'hui",
 	add_to_day: (day) => `Ajouter au ${day}`,

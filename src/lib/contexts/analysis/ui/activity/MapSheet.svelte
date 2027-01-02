@@ -142,7 +142,7 @@
 		const labels: [RouteColor, string][] = [
 			['grade', m.gradient],
 			['power', m.stat_power],
-			['hr', m.stat_heart_rate],
+			['hr', m.stat_heart_rate_short],
 			['speed', pace ? m.stat_pace : m.stat_speed]
 		];
 		return labels.filter(([color]) => series[color].some((value) => value !== null));
@@ -646,16 +646,11 @@
 	}
 	.headline {
 		display: flex;
-		gap: 1.25rem;
+		/* A second line rather than a number cut off at the edge. */
+		flex-wrap: wrap;
+		gap: 0.35rem 1.25rem;
 		/* Tight, so Start below still shows when the sheet is half open on a phone. */
 		margin: 0.5rem 0 0.7rem;
-		padding-bottom: 0.25rem;
-		overflow-x: auto;
-		scrollbar-width: none;
-		-webkit-overflow-scrolling: touch;
-	}
-	.headline::-webkit-scrollbar {
-		display: none;
 	}
 	.headline div {
 		display: flex;
@@ -669,6 +664,16 @@
 		line-height: 1.1;
 		letter-spacing: -0.02em;
 		white-space: nowrap;
+	}
+	/* Five numbers on one line of a phone. */
+	@container sheet-page (max-width: 560px) {
+		.headline {
+			column-gap: 0.55rem;
+			justify-content: space-between;
+		}
+		.headline dd {
+			font-size: min(1.1875rem, 4.6cqw);
+		}
 	}
 	.actions {
 		display: flex;

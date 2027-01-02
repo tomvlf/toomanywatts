@@ -267,6 +267,8 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 	}
 	.sport {
 		display: flex;
+		/* Its line is under the title, so it may grow past the tools' share of the width. */
+		flex: none;
 		border-radius: 99px;
 	}
 	.sport [aria-pressed='true'] {

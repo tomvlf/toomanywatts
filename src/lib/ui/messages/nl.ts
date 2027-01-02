@@ -71,20 +71,19 @@ export const nl: Messages = {
 	ai_goes_out: 'Je vraag, één item, plan en samenvattingen',
 	tiles_goes_out: 'Kaartgebied en IP-adres',
 	kind_trainer: 'Trainer',
-	kind_hr: 'Hartfrequentie',
+	kind_hr: 'Hartslag',
 	kind_csc: 'Snelheid en cadans',
 	kind_cps: 'Vermogensmeter',
 	kind_footpod: 'Footpod',
 	kind_controller: 'Controller',
 	simulated: 'Gesimuleerd',
 	device_state: (state) =>
-		(
-			{
-				connecting: 'verbinden',
-				connected: 'verbonden',
-				reconnecting: 'opnieuw verbinden',
-				disconnected: 'verbroken'
-			})[state] ?? state,
+		({
+			connecting: 'verbinden',
+			connected: 'verbonden',
+			reconnecting: 'opnieuw verbinden',
+			disconnected: 'verbroken'
+		})[state] ?? state,
 	device_text: (what, state) => `${what}, ${state}`,
 	device_retired: 'Niet meer ondersteund'
 };

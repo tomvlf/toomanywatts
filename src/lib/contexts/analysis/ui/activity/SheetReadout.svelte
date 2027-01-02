@@ -95,24 +95,26 @@
 	}
 	@container sheet-page (max-width: 560px) {
 		.readout {
-			display: grid;
-			grid-template-columns: repeat(auto-fit, minmax(4.6rem, 1fr));
-			gap: 0.15rem 0.5rem;
+			align-items: start;
+			gap: 0.15rem 0.9rem;
 			padding-bottom: 0.5rem;
 		}
 		.scope {
-			grid-column: 1 / -1;
+			flex: 1 0 100%;
 			min-height: 32px;
 		}
 		.value {
 			display: grid;
 			grid-template-columns: auto 1fr;
+			/* The same width for every moment, so nothing moves while the finger slides. */
+			min-width: 4.4rem;
 			gap: 0 0.35rem;
 			line-height: 1.25;
 		}
 		small {
 			grid-column: 1 / -1;
 			font-size: 13px;
+			white-space: nowrap;
 		}
 	}
 </style>

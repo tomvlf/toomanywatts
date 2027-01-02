@@ -197,7 +197,9 @@
 	}
 	.sheet-top h2 {
 		margin: 0;
-		font-size: 1.75rem;
+		/* A long title takes two lines on a phone; both must stay inside the head. */
+		font-size: clamp(1.5rem, 7vw, 1.75rem);
+		text-wrap: balance;
 		font-weight: 700;
 		line-height: 1.1;
 	}

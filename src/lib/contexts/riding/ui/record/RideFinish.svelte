@@ -310,6 +310,7 @@ The screen after a ride: how it went, and save or throw away.
 		line-height: 1.05;
 		font-weight: 750;
 		letter-spacing: -0.02em;
+		text-wrap: balance;
 	}
 	.f-line {
 		margin-top: 0.375rem;
@@ -372,7 +373,7 @@ The screen after a ride: how it went, and save or throw away.
 	}
 	.f-act {
 		display: grid;
-		grid-template-columns: 2fr 1fr;
+		grid-template-columns: minmax(0, 2fr) minmax(min-content, 1fr);
 		gap: 0.75rem;
 		padding: 0.75rem clamp(1.25rem, 5cqw, 4rem) calc(1rem + env(safe-area-inset-bottom));
 	}
@@ -420,6 +421,27 @@ The screen after a ride: how it went, and save or throw away.
 	button:focus-visible {
 		outline: 3px solid var(--color-record-mark);
 		outline-offset: 2px;
+	}
+	/* A narrow phone: long words need the room that the wide margins take. */
+	@container record (max-width: 430px) {
+		.f-big {
+			column-gap: 1rem;
+		}
+		.f-big dt {
+			font-size: 0.875rem;
+		}
+		.f-list li {
+			grid-template-columns: 0.75rem minmax(0, 1fr) auto auto;
+			gap: 0.5rem;
+			font-size: 1rem;
+		}
+		.f-act {
+			gap: 0.5rem;
+		}
+		.f-act button {
+			padding: 0 0.9rem;
+			font-size: 1.0625rem;
+		}
 	}
 	@container record (min-width: 900px) {
 		.fin {

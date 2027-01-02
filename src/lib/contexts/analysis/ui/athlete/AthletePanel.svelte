@@ -399,7 +399,7 @@
 	}
 	@container athlete (min-width: 43.25rem) {
 		.frame {
-			grid-template: 'art panel' minmax(0, 1fr) / minmax(0, 1fr) 26rem;
+			grid-template: 'art panel' minmax(0, 1fr) / minmax(0, 1fr) clamp(22rem, 46%, 26rem);
 		}
 		.art {
 			height: auto;
@@ -417,10 +417,10 @@
 		.says h1 {
 			/* Wrap left of the centered figure, so the words never cross its head. */
 			max-width: 50%;
-			font-size: clamp(3rem, 5.2vw, 4.5rem);
+			font-size: clamp(2.1rem, 9.8cqw, 4.5rem);
 		}
 		.says .more {
-			max-width: none;
+			max-width: 42%;
 			font-size: 1.375rem;
 		}
 		.sport {

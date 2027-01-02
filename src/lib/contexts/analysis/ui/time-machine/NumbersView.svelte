@@ -44,8 +44,10 @@
 	const u = $derived(w > 700 ? 1.7 : 1);
 	/** The picture's own size: the view starts under the words. */
 	const artH = $derived(low + h);
+	/** The room between the words and the rows; on a phone the small rider needs more of it. */
+	const head = $derived(u > 1 ? 56 * u : 74);
 	/** The height at which the rows begin. */
-	const from = $derived(low + 56 * u);
+	const from = $derived(low + head);
 	/** The list of rows, measured for the drawing. */
 	let list = $state<HTMLElement>();
 	/** The rows as the drawing needs them: the middle of each name pill and the edges beside it. */
@@ -135,7 +137,7 @@
 				{m.today}
 			</span>
 		</div>
-		<ul class="pull" style:margin-top="{56 * u}px" bind:this={list}>
+		<ul class="pull" style:margin-top="{head}px" bind:this={list}>
 			{#each rows as row (row.name)}
 				<li>
 					<span class={['then', { won: row.won === 'then' }]}>{row.then}</span>
@@ -261,14 +263,22 @@
 			font-size: 1.25rem;
 		}
 	}
-	@container time (max-height: 43rem) and (max-width: 999px) {
+	@container time (max-height: 44rem) and (max-width: 999px) {
 		.pull li {
 			font-size: 1rem;
 			line-height: 1.2;
 		}
+		.who {
+			font-size: 1rem;
+		}
+		.pull b {
+			padding-block: 0;
+			font-size: 0.9375rem;
+			line-height: 1.25;
+		}
 		.pull .won {
-			font-size: 1.375rem;
-			line-height: 1.1;
+			font-size: 1.1875rem;
+			line-height: 1;
 		}
 	}
 </style>
