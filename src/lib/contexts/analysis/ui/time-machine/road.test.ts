@@ -1,66 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { area, ease, pull, race, type Road, smooth, spotAt, STEPS, strip } from './road';
-
-const bends = [
-	[0, 400],
-	[200, 380],
-	[300, 200],
-	[100, 100]
-] as const;
-const road: Road = { points: smooth(bends, true), wide: () => 8 };
-
-describe('the road', () => {
-	it.each([true, false])('is evenly spaced and never broken (curved: %s)', (curved) => {
-		const points = smooth(bends, curved);
-		expect(points).toHaveLength(STEPS + 1);
-		expect(points.flat().every(Number.isFinite)).toBe(true);
-		expect(points[0]).toEqual([0, 400]);
-		expect(points.at(-1)![0]).toBeCloseTo(100);
-		const steps = points
-			.slice(1)
-			.map(([x, y], i) => Math.hypot(x - points[i]![0], y - points[i]![1]));
-		// Across a sharp corner a step cuts it short; on the way it is even.
-		expect(Math.max(...steps) / (steps.reduce((a, b) => a + b, 0) / STEPS)).toBeLessThan(1.05);
-	});
-	it('is solid up to a step', () => {
-		expect(strip(road, 300, 0).split('L')).toHaveLength(602);
-		expect(strip(road, 0, 0)).not.toContain('NaN');
-	});
-	it('stops at both ends', () => {
-		expect(spotAt(road, -1)).toEqual(road.points[0]);
-		expect(spotAt(road, 2)).toEqual(road.points[STEPS]);
-	});
-});
+import { area, ease, race } from './road';
 
 describe('the race', () => {
 	it('puts the faster one at the flag and the other where they are then', () => {
-		expect(race(100, 125, 1)).toEqual({ now: 1, then: 0.8, last: 0.8 });
-		expect(race(200, 100, 1)).toEqual({ now: 0.5, then: 1, last: 0.5 });
-		expect(race(100, 125, 0)).toEqual({ now: 0, then: 0, last: 0 });
+		expect(race(100, 125)).toEqual({ now: 1, then: 0.8 });
+		expect(race(200, 100)).toEqual({ now: 0.5, then: 1 });
 	});
 	it('ends level at equal times', () => {
-		expect(race(100, 100, 1)).toEqual({ now: 1, then: 1, last: 1 });
+		expect(race(100, 100)).toEqual({ now: 1, then: 1 });
 	});
 	it('leaves out who has no time', () => {
-		expect(race(100, null, 1)).toEqual({ now: 1, then: null, last: 1 });
-		expect(race(null, 100, 0.5)).toEqual({ now: null, then: 0.5, last: 0.5 });
-		expect(race(null, null, 0)).toEqual({ now: null, then: null, last: 1 });
+		expect(race(100, null)).toEqual({ now: 1, then: null });
+		expect(race(null, 100)).toEqual({ now: null, then: 1 });
+		expect(race(null, null)).toEqual({ now: null, then: null });
 	});
 	it('starts and stops gently', () => {
 		expect([0, 0.25, 0.5, 0.75, 1].map(ease)).toEqual([0, 0.125, 0.5, 0.875, 1]);
-	});
-});
-
-describe('the tug of war', () => {
-	it('pulls towards the better one, at most a fifth of the width', () => {
-		expect(pull(110, 100)).toBeCloseTo(8);
-		expect(pull(90, 100)).toBeCloseTo(-8);
-		expect(pull(300, 100)).toBe(20);
-		expect(pull(10, 100)).toBe(-20);
-	});
-	it('stays in the middle when a value is missing', () => {
-		expect([pull(null, 100), pull(100, null), pull(100, 0)]).toEqual([0, 0, 0]);
 	});
 });
 
@@ -68,4 +24,7 @@ it('draws the year as an area, a missing day a gap and not the floor', () => {
 	expect(area([10, null, 20], 100, 50, 20)).toBe('M0 25L0 50L0 50zM100 0L100 50L100 50z');
 	expect(area([10, 20, null, 20], 150, 50, 20)).toBe('M0 25L50 0L50 50L0 50zM150 0L150 50L150 50z');
 	expect(area([10], 100, 50, 20)).not.toContain('NaN');
+});
+it('draws only the top of the hill when asked', () => {
+	expect(area([10, null, 20, 10], 150, 50, 20, true)).toBe('M0 25M100 0L150 25');
 });

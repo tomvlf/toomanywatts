@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import { type HoldCurve, outputFor } from '../../domain/compare';
-import { labelAt, openingStop, powerScale, type PowerScale, stopNear, stopsFor } from './power';
+import { labelsAt, lineHeights, openingStop, powerScale, stopNear, stopsFor } from './power';
 
 /** Today: a strong sprint and 255 W for an hour. */
 const now: HoldCurve = [
@@ -16,7 +16,8 @@ const then: HoldCurve = now.map(({ seconds, output }) => ({ seconds, output: out
 /** Only a threshold: nothing is known under an hour. */
 const hour: HoldCurve = [{ seconds: 3600, output: 250 }];
 
-const both = () => powerScale([now, then], 'watts', 390, 520, 150, 1)!;
+const room = { side: 30, top: 190, bottom: 400 };
+const today = () => powerScale(now, 'watts', 390, room)!;
 
 describe('the durations', () => {
 	it('hold every duration the app measures', () => {
@@ -41,52 +42,69 @@ describe('the durations', () => {
 
 describe('the picture', () => {
 	it('turns a time into a position and back', () => {
-		const scale = both();
+		const scale = today();
 		for (const seconds of [5, 60, 1200, 14_400])
 			expect(scale.secondsAt(scale.x(seconds))).toBeCloseTo(seconds, 6);
+		expect([scale.x(5), scale.x(14_400)]).toEqual([30, 360]);
 	});
-	it('fits both lines between the words and the time axis, more output higher', () => {
-		const scale = both();
-		expect(scale.y(841)).toBeGreaterThan(150);
-		expect(scale.y(outputFor(then, 14_400)!)).toBeLessThan(scale.foot);
+	it('fits the line of today in its room, more output higher', () => {
+		const scale = today();
+		expect(scale.y(841)).toBeCloseTo(190);
+		expect(scale.y(outputFor(now, 14_400)!)).toBeCloseTo(400);
 		expect(scale.y(300)).toBeLessThan(scale.y(200));
-		// A stronger other day makes room too.
-		const stronger = then.map(({ seconds, output }) => ({ seconds, output: output * 1.4 }));
-		const wide = powerScale([now, stronger], 'watts', 390, 520, 150, 1)!;
-		expect(wide.y(stronger[0]!.output)).toBeGreaterThan(150);
 	});
-	it('needs a curve', () => {
-		expect(powerScale([null, null], 'watts', 390, 520, 150, 1)).toBeNull();
+	it('gives one single output a place in the middle', () => {
+		const flat = powerScale([{ seconds: 14_400, output: 300 }], 'watts', 390, room)!;
+		expect(flat.y(300)).toBe(295);
 	});
-	it('gives one single output a place', () => {
-		const flat = powerScale([[{ seconds: 300, output: 300 }]], 'watts', 390, 520, 150, 1)!;
-		expect(Number.isFinite(flat.y(300))).toBe(true);
+});
+
+describe('the hill', () => {
+	const step = 2;
+	it('has a height for every step, past the right edge, falling with the output', () => {
+		const heights = lineHeights(now, today(), 390, step);
+		expect(heights.length * step).toBeGreaterThanOrEqual(390);
+		expect(heights.every(Number.isFinite)).toBe(true);
+		const inside = heights.slice(30 / step, 360 / step);
+		expect(inside.every((height, i) => !i || height >= inside[i - 1]! - 0.01)).toBe(true);
+	});
+	it('lies under the one of today for a weaker day', () => {
+		const scale = today();
+		const [high, low] = [now, then].map((curve) => lineHeights(curve, scale, 390, step));
+		expect(high!.every((height, i) => height < low![i]!)).toBe(true);
+	});
+	it('goes on level where a curve knows nothing', () => {
+		const heights = lineHeights(hour, today(), 390, step);
+		expect(heights.every(Number.isFinite)).toBe(true);
 	});
 });
 
 describe('the value labels', () => {
-	const size = { width: 140, height: 32 };
-	const picture = { width: 390, dot: 7 };
-	/** The heights of both lines under a label. */
-	const under = (scale: PowerScale, left: number) =>
-		[0, 35, 70, 105, 140].flatMap((dx) => {
-			const seconds = Math.min(14_400, Math.max(5, scale.secondsAt(left + dx)));
-			return [now, then].map((curve) => scale.y(outputFor(curve, seconds)!));
-		});
-	it('stay inside the picture and off both lines, at every duration', () => {
-		const scale = both();
+	const size = { width: 140, height: 44 };
+	const picture = { width: 390, low: 130, foot: 470 };
+	it('stay inside the picture, off the words, the times and each other', () => {
+		const scale = today();
 		for (const seconds of stopsFor('watts')) {
 			const x = scale.x(seconds);
-			const over = labelAt('over', x, size, picture, [now, then], scale);
-			const below = labelAt('under', x, size, picture, [now, then], scale);
-			for (const { left } of [over, below]) {
+			const y = scale.y(outputFor(now, seconds)!);
+			const below = scale.y(outputFor(then, seconds)!);
+			const places = labelsAt({ x, y, high: 90 }, below, picture, size, size);
+			for (const { left, top } of Object.values(places)) {
 				expect(left).toBeGreaterThanOrEqual(8);
 				expect(left + size.width).toBeLessThanOrEqual(382);
+				expect(top).toBeGreaterThanOrEqual(picture.low);
+				expect(top + size.height).toBeLessThanOrEqual(picture.foot);
 			}
-			expect(over.top).toBeGreaterThanOrEqual(150);
-			expect(over.top + size.height).toBeLessThan(Math.min(...under(scale, over.left)));
-			expect(below.top).toBeGreaterThan(Math.max(...under(scale, below.left)));
-			expect(below.top + size.height).toBeLessThanOrEqual(scale.foot);
+			expect(places.now.top + size.height).toBeLessThanOrEqual(places.then.top);
+			expect(places.then.top).toBeGreaterThanOrEqual(below);
 		}
+	});
+	it('put today beside you when there is no room above', () => {
+		const high = labelsAt({ x: 60, y: 200, high: 90 }, 230, picture, size, size);
+		expect(high.now.left).toBeGreaterThan(60);
+		const right = labelsAt({ x: 340, y: 200, high: 90 }, 230, picture, size, size);
+		expect(right.now.left + size.width).toBeLessThan(340);
+		const low = labelsAt({ x: 195, y: 380, high: 90 }, 400, picture, size, size);
+		expect(low.now.left + size.width / 2).toBeCloseTo(195);
 	});
 });

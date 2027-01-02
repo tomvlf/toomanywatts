@@ -1276,5 +1276,5 @@ export const POSTERS = (() => {
 	const ART = { route, fondo, century, holiday, mountain, half, marathon, trail, fitness };
 	/** One poster for a box of w by h pixels. */
 	const draw = (id, w, h) => ART[id](form(w, h));
-	return { draw, tower };
+	return { draw };
 })();

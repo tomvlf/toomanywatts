@@ -237,7 +237,6 @@
 			</fieldset>
 			<BodyScene
 				{who}
-				{ride}
 				{sport}
 				{kg}
 				{full}

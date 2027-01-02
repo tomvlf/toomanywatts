@@ -6,7 +6,7 @@
  */
 import type { EffortBlock } from '$lib/shared-kernel/effort';
 import { formatNumber } from '$lib/shared-kernel/format';
-import type { HomePicture, HomeSteps } from '$lib/ui/art/home.js';
+import type { HomeSteps, HomeWords } from '$lib/ui/art/home.js';
 
 /** Words above some hills: those from `from` to `to`, counting the hard parts from the left. */
 export type HillName = Readonly<{ text: string; from: number; to: number }>;
@@ -235,7 +235,7 @@ export function hillsOf(blocks: readonly EffortBlock[] | null, minutes: number):
 /** Puts the words above their hills, clear of both edges of a picture `w` pixels wide. */
 export const labelsOn = (
 	names: readonly HillName[],
-	tops: HomePicture['tops'],
+	tops: HomeWords['tops'],
 	w: number
 ): HillLabel[] =>
 	names.flatMap(({ text, from, to }) => {

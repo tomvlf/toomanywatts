@@ -2,8 +2,8 @@
 
 /**
  * The Coach page's road, seen from the bike: weeks shrink towards the goal. Pure geometry for one
- * frame: where the weeks, the goal and the bike are. The land itself is drawn by `ROAD` in
- * `$lib/ui/art/road.js`, which asks `spot` where each place lies.
+ * frame: where the weeks and the goal are. The land itself is painted by `road-picture.ts`, which
+ * asks `spot` where each place lies.
  * Places are counted in weeks: 1 is the first week, `goalPlace` the goal.
  */
 export type RoadSeason = Readonly<{
@@ -74,8 +74,6 @@ export type RoadFrame = Readonly<{
 	stops: readonly RoadStop[];
 	/** The goal's name beside the bike, once it is there. */
 	end: Readonly<{ x: number; y: number }> | null;
-	/** The bike. */
-	rider: Readonly<{ x: number; y: number; turn: number }>;
 }>;
 
 /** Weeks between the bike and where the road has shrunk to half. */
@@ -175,7 +173,6 @@ export function roadFrame(size: RoadSize, season: RoadSeason, at: number): RoadF
 	return {
 		under,
 		stops,
-		end: under === minutes.length ? { x: crest.x - 44 - w, y: crest.y - 24 } : null,
-		rider: { x: spot(size, at, at).x, y: me, turn: Math.cos(at * 0.75) * 9 }
+		end: under === minutes.length ? { x: crest.x - 44 - w, y: crest.y - 24 } : null
 	};
 }

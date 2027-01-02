@@ -9,8 +9,7 @@ const row = (won: Row['won'], both = true): Row => ({
 	now: both ? '260' : '--',
 	then: both ? '250' : '--',
 	won,
-	both,
-	by: 0
+	both
 });
 
 const ventoux: Place = {
@@ -95,7 +94,7 @@ it('swim pace: seconds per 100 metres, where less is faster', () => {
 	const at = (pace: number): Output => ({ output: 100 / pace, measured: true });
 	expect(powerWords(1200, at(125), at(132), 'pace', 100)).toEqual({
 		line: 'Pace for 20 min',
-		big: '7 s/100 m faster',
+		big: '7 s/100\u00a0m faster',
 		more: ['2:05 /100 m, was 2:12 /100 m']
 	});
 });

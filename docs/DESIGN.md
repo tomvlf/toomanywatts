@@ -28,16 +28,19 @@ Scope and precedence:
 
 ## The look
 
-Five pages, each chosen by the owner from ten or more prototypes, set the look. Open them before you
-design a new page.
+Seven pages, each chosen by the owner from ten or more prototypes, set the look. Open them before you
+design a new page. In January 2027 the owner had the pictures of Coach, Athlete, Home, Time machine and
+Library redrawn; the previews named in the table show that look (open their `index.html`).
 
-| Page         | Its question                | Its picture                                                                   | What you move            | See                                                                                        |
-| ------------ | --------------------------- | ----------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
-| Coach        | What does today ask of me?  | The season as a road up to the goal, one stop per week                        | Pull the road            | `docs/prototypes/coach-page/11-pull-the-road.html`; built in `coaching/ui/road/`           |
-| Calendar     | What does this month ask?   | One month, every day a bar: taller is longer, color the effort, solid done    | Choose a day, drag a bar | `docs/prototypes/calendar/1-month-and-day.html`; built in `coaching/ui/calendar/`          |
-| Ride cockpit | What do I do now?           | The ride wound round a record, now under the needle                           | Intensity, the buttons   | `docs/prototypes/ride/index.html#record--workout`; plan in `proposals/ride-record-cockpit` |
-| Athlete      | What can my body do today?  | A figure on the scales, dressed for the sport, its three thresholds as labels | Open a label's sheet     | `docs/prototypes/time-machine/a1-your-body.html`; built in `analysis/ui/athlete/`          |
-| Home         | What is there for me today? | Today as one landscape: the workout as hills, the week as small lands         | Choose a day             | `docs/prototypes/home/16-your-rider-2.html`; built in `app-shell/ui/home/`                 |
+| Page         | Its question                | Its picture                                                                         | What you move            | See                                                                                                                                                                 |
+| ------------ | --------------------------- | ----------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Coach        | What does today ask of me?  | The season as a road, or open water, up to the goal, one stop per week              | Pull the road            | `docs/prototypes/coach-page/11-pull-the-road.html`, drawn as in `docs/prototypes/road-and-athlete/` and `docs/prototypes/water-road/`; built in `coaching/ui/road/` |
+| Calendar     | What does this month ask?   | One month, every day a bar: taller is longer, color the effort, solid done          | Choose a day, drag a bar | `docs/prototypes/calendar/1-month-and-day.html`; built in `coaching/ui/calendar/`                                                                                   |
+| Ride cockpit | What do I do now?           | The ride wound round a record, now under the needle                                 | Intensity, the buttons   | `docs/prototypes/ride/index.html#record--workout`; plan in `proposals/ride-record-cockpit`                                                                          |
+| Athlete      | What can my body do today?  | You on the scales in a room, dressed for the sport, your three thresholds as labels | Open a label's sheet     | `docs/prototypes/time-machine/a1-your-body.html`, drawn as in `docs/prototypes/road-and-athlete/`; built in `analysis/ui/athlete/`                                  |
+| Home         | What is there for me today? | Today as one landscape: the workout as mountains, you in the effort of the day      | Choose a day             | `docs/prototypes/home/16-your-rider-2.html`, drawn as in `docs/prototypes/home-time-library/`; built in `app-shell/ui/home/`                                        |
+| Time machine | Am I better than I was?     | You today next to you on another day                                                | Slide through the year   | `docs/prototypes/time-machine/`, drawn as in `docs/prototypes/home-time-library/`; built in `analysis/ui/time-machine/`                                             |
+| Library      | What fits my time and legs? | A road through the land of the effort, a stone for every hour                       | Slide yourself along it  | `docs/prototypes/home-time-library/`; built in `workouts/ui/library/`                                                                                               |
 
 What they share: **one picture that is the data, a few large words and numbers, one obvious button,
 and everything else one tap away.** Copy that recipe, not their drawings. A new page gets a picture of
@@ -117,9 +120,9 @@ Only what floats has a shadow. No borders round cards, no gradients as decoratio
 
 - **One frame, many pictures.** The picture is the page's own; everything around it is the app's: the typeface,
   the surfaces, the buttons, the chosen item and the sheets. `tests/agentic/one-frame.test.ts` keeps it so.
-- The picture has one strong sky or ground color and three to five flat tones of the same family, from light and
-  far to dark and near, plus one small loud accent (a flag, the drink). Two pages next to each other in the
-  navigation do not share a picture.
+- The picture has one strong sky or ground color and the tones of one family, from light and far to dark and
+  near, plus one small loud accent (a flag, the drink). Two pages next to each other in the navigation do not
+  share a picture.
 - **The picture is the same in every scheme.** Its tokens stand once in base.css, `--poster-*` for
   landscapes or `--<page>-*`, and not in schemes.css. Everything on a surface (cards, rows, sheets) takes the
   chosen scheme's `--color-*`, so it follows dark schemes. A page has no surface, ink or accent tokens of its own;
@@ -149,8 +152,20 @@ formats, the effort names and the zone colors in one place.
 
 ### The picture
 
-- Flat shapes: filled paths, no outlines round everything, no photos, no 3D, no texture. Depth comes from
-  overlapping layers and paler distance. Landscapes use the shape helpers in `src/lib/ui/poster/`.
+- **Painted land.** Landscapes have one light, soft shadows, and real things in them: trees, fields, houses,
+  boats. Depth comes from overlapping layers and paler distance. No outlines round everything and no photos.
+  Keep what the owner asked for: water is open water with buoys, never a road; you are alone on your road; the
+  land goes on behind a finish, so nobody seems to fall off.
+- **You are a 3D figure**, the man or the woman of the Athlete page, with real proportions, a visible friendly
+  face and a relaxed pose. The figures are made ahead of time from a model in `docs/prototypes/figures-3d/`
+  (`node bake.mjs <figure>`) and stand as picture files in `src/lib/ui/art/figures/`. Only the files of the
+  chosen person are kept for offline use, so a new figure needs a file for both and a name that
+  `figure-files.ts` knows.
+- **A worker paints the land** (`scene.worker.ts`, `painter.worker.ts`); the page only copies its layers on one
+  canvas. So moving something never paints land, and no task is over 50 ms. Until the land is there, or when
+  it cannot be painted, the page shows the plain colors of that land with its words and controls.
+- The goal posters, the season hill, the start shelf, the pool page and the empty pages still use the flat
+  drawings of `src/lib/ui/art/`.
 - **The data draws it.** Every meaningful size, height, fill and position comes from a real value. A missing
   value leaves that part out or empty and shows `--`; it never gets a plausible shape.
 - Scenery behind small or repeated parts is quiet: nothing busy behind the bottles or the figure.
@@ -552,6 +567,10 @@ tap beside a sheet close it, and focus returns to the control that opened it. On
 button names the week under the bike and opens it, and so does a swipe up on the card. Pulled down more
 than 110 px from its top, the week's sheet closes.
 
+The land is painted ahead in parts and copied for each step (`coach-land.js`, `coach-water.js`,
+`coach-pool.js`), and you ride, run, swim or row as you pull. In swimming and rowing the small buoys lead
+the way and the weeks are the large numbered ones; the 1,500 m is an outdoor pool.
+
 **What differs from the rules above**
 
 - Rule 1: a week's days are buttons on the road and in the week strip, not a table.
@@ -581,10 +600,9 @@ owner; the build plan is `proposals/your-body-and-sunny-side/README.md`. Where i
 this document disagree, this section wins, for this page only.
 
 **Layout.** The page answers one question: what can the athlete's body do today, and nothing about
-the past. The picture fills the art: a figure on the scales, dressed for the sport (a helmet and
-kit for a ride, hair and shoes for a run, a cap and goggles for a swim, a rowing suit and an oar for a
-row), with the day's form in words at the top left ("Today",
-the status word and its line). The sport switch and the figure switch (woman or man, kept on the
+the past. The picture fills the art: you on the scales in a room, dressed for the sport (the helmet under
+your arm for a ride, a running cap, a swimming cap with goggles, an oar), the land of the sport in the
+window and a cat that looks up. With it stands the day's form in words at the top left ("Today", the status word and its line). The sport switch and the figure switch (woman or man, kept on the
 device) stand in the picture's top right. Three labels on the figure are the buttons: threshold
 heart rate with the measured resting and highest heart rate under it, FTP or threshold pace (with
 watts per kg when both are known), and weight. Each label's value opens the threshold sheet;
@@ -618,19 +636,18 @@ of this document disagree, this section wins, for this page only.
 
 **Layout.** The page answers one question: am I better than I was? The picture stands first with
 the answer in words (a line, big words, a line under); the panel under it on a phone and to its
-right on a wide screen holds four tabs — **Numbers** (a road between a sunny side for today and a
-shaded side for the other day, each row pushing it towards the loser), **Climbs** or **Races**
-(the place's poster with two badges riding up its road), **Power** or **Pace** (two lines, time
-across and output up, both logarithmic; the athlete slides sideways to a duration, reads both days'
-value on their lines, and the gap between the lines is the big number) and **Bottles** (today's and
-the other day's bottle on Athlete's forest road or track). Below the tabs: the places on Climbs,
-the year as an orange hill of fitness with the other day's badge on it, and Year ago, Best and
+right on a wide screen holds four tabs: **Numbers** (a road, or buoys, between the sunny side of today and
+the dusk of the other day, the better value large), **Climbs** or **Races** (a mountain with hairpins or the
+last metres to the flag, with both of you in it; the faster one is ahead), **Power** or **Pace** (today's line
+as a hill, time across and output up, both logarithmic; you slide sideways along it to a duration, what you
+gained lies as a strip on top, and the gap between both values is the big number) and **Bottles** (today's and
+the other day's bottle on a wall in the land of the sport). Below the tabs: the places on Climbs and Races,
+the year as an orange hill of fitness with a dot for the other day, and Year ago, Best and
 Month ago. On a phone the picture and panel share the available height: compact spacing follows the
 page's actual height, the tabs, year and quick days stay on the first screen, and the picture yields
-and scrolls inside itself only when its larger content cannot fit. Its SVG keeps the same scale as
-its viewBox, so the picture remains full width instead of leaving side bands. Short landscape keeps
-the side panel but uses compact horizontal place chips. The score is gone: the words say who wins on
-every tab.
+and scrolls inside itself only when its larger content cannot fit. On a tall picture the hill and the
+mountain get more sky, not a steeper slope. Names with a value never lie on each other. Short landscape keeps
+the side panel but uses compact horizontal place chips. The words say who wins on every tab.
 
 **What differs from the rules above**
 
@@ -644,8 +661,9 @@ every tab.
 
 **What stays the same**
 
-- Color: the sunny side (`--time-*`) and the nine places (`--poster-<place>-*`) are fixed tokens;
-  the panels take the scheme's own. AA pairs are in `tests/agentic/color-schemes.test.ts`.
+- Color: the names, the year and its line have fixed tokens (`--time-*`, with their AA pairs in
+  `tests/agentic/color-schemes.test.ts`). Each land brings the color of its words and its sky; `pictures.test.ts`
+  checks that those can be read. The panels take the scheme's own.
 - Climb times are estimates and say so. So does Power, unless both days have a best effort of exactly
   that duration. Their method and every constant are in
   `docs/coach-evidence.md`. Nothing on this page feeds the coach, a plan or a target.

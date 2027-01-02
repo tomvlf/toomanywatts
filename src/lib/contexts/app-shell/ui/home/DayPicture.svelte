@@ -1,16 +1,18 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!--
 @component
-One day of Home as a picture. The place is the kind of day, the hills are the workout, the pose is the
+One day of Home as a picture. The place is the kind of day, the mountains are the workout, the pose is the
 effort, the bottle is form and the road sign is the goal. All of it also stands in words, so a screen
-reader skips the drawing. When another day is chosen the land moves past and the rider rides on.
+reader skips the drawing. A worker paints the land, and this page copies it with you in it onto one
+canvas. When another day is chosen the land moves past and you ride on.
 -->
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import Drawing from '$lib/ui/art/Drawing.svelte';
-	import { HOME, type HomePerson, type HomePicture } from '$lib/ui/art/home.js';
-	import type { WATER } from '$lib/ui/art/water.js';
-	import { waterDrawing, waterKind } from '$lib/ui/art/water-load';
+	import { HOME, type HomeDay, type HomePerson, type HomeStage } from '$lib/ui/art/home.js';
+	import { figureUrl } from '$lib/ui/art/figure-files';
+	import { paintDay, paintHedge } from '$lib/ui/art/scenes';
+	import { sidePictures } from '$lib/ui/art/side-pictures';
 	import { messages } from '../messages';
 	import type { DayView } from './day-view';
 	import { labelsOn, type HillName } from './hills';
@@ -23,10 +25,12 @@ reader skips the drawing. When another day is chosen the land moves past and the
 		said = '',
 		warning = null,
 		who,
+		sport = 'ride',
 		water,
 		goal = null,
 		form = null,
 		foot,
+		free,
 		reportWords,
 		wide,
 		leaving = false,
@@ -46,7 +50,9 @@ reader skips the drawing. When another day is chosen the land moves past and the
 		warning?: string | null;
 		/** Man or woman, as chosen on the Athlete page. */
 		who: HomePerson;
-		/** How full the bottles are, from 0 to 1. */
+		/** The first sport of the plan, for the day of the goal. */
+		sport?: string;
+		/** How full the bottle with your form is, from 0 to 1. */
 		water: number;
 		/** The goal still to come, and the page it opens; null without one. */
 		goal?: Readonly<{ name: string; when: string; href: string }> | null;
@@ -54,11 +60,13 @@ reader skips the drawing. When another day is chosen the land moves past and the
 		form?: Readonly<{ word: string; href: string }> | null;
 		/** The top of the card over the picture, in pixels. */
 		foot: number;
+		/** The width that the card beside the picture leaves free, in pixels. */
+		free: number;
 		/** Report the title block's height so the phone card never covers it. */
 		reportWords: (height: number) => void;
 		/** Whether the card stands beside the picture. */
 		wide: boolean;
-		/** The ride is starting: the rider sets off. */
+		/** The ride is starting: you set off. */
 		leaving?: boolean;
 		/** Called after a swipe: 1 for the next day, -1 for the one before. */
 		onstep?: (way: 1 | -1) => void;
@@ -66,78 +74,230 @@ reader skips the drawing. When another day is chosen the land moves past and the
 
 	/** The active language's words; the layout re-mounts the page on a switch. */
 	const m = messages();
-	/** How long the ride to another day lasts, in ms; the style below uses the same time. */
-	const RIDE_MS = 720;
-	/** The width of the picture, in pixels. */
+	/** How long the way to another day, riding in and setting off last, in ms. */
+	const [RIDE_MS, ARRIVE_MS, LEAVE_MS] = [1300, 950, 540];
+	/** How many turns of the pedals or strokes fit in the way to another day. */
+	const TURNS = 2.4;
+	/** The size of the picture, in pixels. */
 	let w = $state(0);
-	/** The height of the picture, in pixels. */
 	let h = $state(0);
 	/** The height of the words above it, in pixels. */
 	let words = $state(0);
 	$effect(() => reportWords(words));
-	onDestroy(() => reportWords(0));
-	/** The width of the balloon with the form, in pixels. */
-	let balloon = $state(0);
-	/** Whether the page has just opened: the rider then rides in. */
-	let fresh = $state(true);
-	/** The water drawing, loaded only for a day on the water. */
-	let waterArt = $state<typeof WATER | null>(null);
-	const sport = $derived(waterKind(view.look.kind));
-	$effect(() => {
-		let active = true;
-		waterArt = null;
-		if (sport)
-			void waterDrawing(sport, 'home').then((art) => {
-				if (active) waterArt = art;
-			});
-		return () => {
-			active = false;
-		};
-	});
+	/** How wide the title and the line under it are, in pixels. */
+	let titled = $state(0);
+	let lined = $state(0);
+	/** The size of the bubble with the form and of the sign with the goal, in pixels. */
+	let sayW = $state(0);
+	let sayH = $state(0);
+	let signW = $state(0);
+	let signH = $state(0);
+	/** The canvas with the picture. */
+	let canvas = $state<HTMLCanvasElement>();
 
-	/** The drawing; null until the sizes are known. */
-	const picture = $derived(
+	/** The measured day; null until the sizes are known. */
+	const stage = $derived(
 		w && h && words
-			? sport
-				? (waterArt?.picture(
-						{ ...view.look, who, water },
-						{ w, h, wide, card: foot, words, sign: !!goal, balloon: form ? balloon : 0 }
-					) ?? null)
-				: HOME.picture(
-						{ ...view.look, who, water },
-						{ w, h, wide, card: foot, words, sign: !!goal, balloon: form ? balloon : 0 }
-					)
+			? HOME.stage(
+					{ sport, ...view.look },
+					// More than two pixels for one of the page cannot be seen, and costs a phone dearly.
+					{ w, h, free, foot, words, wide, q: Math.min(2, Math.max(1, devicePixelRatio || 1)) }
+				)
 			: null
 	);
-	/** The words above the hills. */
-	const labels = $derived(picture ? labelsOn(names, picture.tops, w) : []);
+	/** A picture with the same name is the same picture. */
+	const nameOf = (now: HomeStage) => JSON.stringify([who, now.figure, now.scene]);
+	/** Where the words go. */
+	const spots = $derived(
+		stage &&
+			HOME.words(stage, {
+				sign: goal && signW ? [signW, signH] : null,
+				says: form && sayW ? [sayW, sayH] : null,
+				reach: Math.max(titled, lined) + (wide ? 40 : 20)
+			})
+	);
 	/** On a low picture there is no room for the watts. */
 	const roomy = $derived(wide || h >= 620);
+	/** The words above the mountains, where they cover nothing else. */
+	const labels = $derived.by(() => {
+		if (!spots || !stage) return [];
+		const taken = [...spots.taken];
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
+		return labelsOn(names, spots.tops, free)
+			.map((label, i) => ({ ...label, first: !i }))
+			.filter(({ text, x, y, first }) => {
+				const half = (text.length * (wide ? 10.5 : 8.4) * rem) / 2;
+				const high = (wide ? 24 : 18) * rem * (target && first && roomy ? 2 : 1);
+				const own = [x - half, y - high, x + half, y] as const;
+				const clear = y - high > words - 8 && !taken.some((box) => HOME.hit(own, box));
+				if (clear) taken.push(own);
+				return clear;
+			});
+	});
 
-	/** The picture that moves out, and to which side. */
-	let old = $state.raw<Readonly<{ picture: HomePicture; way: 1 | -1 }> | null>(null);
-	/** Counts the rides, so that each one starts its own movement. */
-	let rides = $state(0);
-	/** The last drawn day. */
-	let last: Readonly<{ at: number; picture: HomePicture }> | null = null;
-	/** Ends the movement. */
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	/** A day with its pictures, its name and its number in the week. */
+	type Ready = HomeDay & Readonly<{ name: string; at: number }>;
+	/** The day on the canvas; null until the first one is painted. */
+	let shown = $state.raw<Ready | null>(null);
+	/** The day you are on your way to; null while you stand still. */
+	let coming = $state.raw<Ready | null>(null);
+	/** Whether the painting failed: then the words stand on a plain sky. */
+	let failed = $state(false);
+	/** Whether the words belong to what is on the canvas. */
+	const settled = $derived(
+		failed || (!coming && !!stage && !!shown && shown.name === nameOf(stage) && shown.at === at)
+	);
+	/** The colors behind the picture and of the words on it. */
+	const look = $derived(failed ? stage : (coming?.now ?? shown?.now ?? stage));
+
+	/** The next step of a movement. */
+	let step = 0;
+	/** Counts the questions to the worker: only the last one counts. */
+	let asked = 0;
+	/** Whether the page is still open. */
+	let open = true;
+	onDestroy(() => {
+		open = false;
+		cancelAnimationFrame(step);
+		reportWords(0);
+		for (const day of [shown, coming]) release(day);
+	});
+	/** Gives the memory of a picture back. */
+	function release(day: Ready | null) {
+		for (const layer of day?.layers ?? []) layer.close();
+	}
+	/** Whether the athlete asked for less movement. */
+	const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+	/** The canvas to paint on, as large as this day needs it. */
+	function brush({ view: { w: wide, h: high, q } }: HomeStage) {
+		const [W, H] = [Math.round(wide * q), Math.round(high * q)];
+		if (canvas!.width !== W || canvas!.height !== H) [canvas!.width, canvas!.height] = [W, H];
+		const ctx = canvas!.getContext('2d', { alpha: false })!;
+		ctx.setTransform(q, 0, 0, q, 0, 0);
+		return ctx;
+	}
+	/** Calls `paint` for every frame of a movement, with the share of it that is over. */
+	function move(ms: number, paint: (share: number) => void, done: () => void) {
+		cancelAnimationFrame(step);
+		const start = performance.now();
+		/** Paints one frame and asks for the next. */
+		const next = (time: number) => {
+			const share = (time - start) / ms;
+			if (share >= 1) return done();
+			paint(Math.max(0, share));
+			step = requestAnimationFrame(next);
+		};
+		step = requestAnimationFrame(next);
+	}
+	/** The pictures of you; two days often share them. */
+	const you = sidePictures();
+	/** Asks for everything that a day needs, and shows it when it is there. */
+	async function prepare(now: HomeStage, name: string, day: number) {
+		const mine = ++asked;
+		const { figure } = now;
+		const inMotion = figure && (HOME.MOVING[figure] ?? figure);
+		const bike = now.scene.place === 'rest' ? figureUrl(`side-bike-${who}`) : null;
+		let moves: ImageBitmap | null = null;
+		const running = inMotion && you.moves(inMotion, who).then((sheet) => (moves = sheet));
+		let layers: ImageBitmap[];
+		let picture: ImageBitmap | null;
+		try {
+			[layers, picture] = await Promise.all([
+				paintDay(now.scene, bike),
+				figure ? you.still(figure, who) : null,
+				// On the way to another day you have to move; on opening that is only nice to have.
+				shown && shown.at !== day ? running : null
+			]);
+		} catch {
+			if (mine === asked && open) failed = true;
+			return;
+		}
+		if (mine !== asked || !open) return layers.forEach((layer) => layer.close());
+		failed = false;
+		const ready = { now, layers, picture, moves, name, at: day };
+		const before = coming ?? shown;
+		const { view: old } = before?.now ?? now;
+		const travels =
+			before && before.at !== day && old.w === now.view.w && old.h === now.view.h && !quiet();
+		cancelAnimationFrame(step);
+		if (!before) return arrive(ready);
+		if (!travels) return settle(ready);
+		if (coming) settle(coming);
+		const hedge = await paintHedge({ k: now.view.k, q: now.view.q, floor: now.floor }).catch(
+			() => null
+		);
+		if (mine !== asked || !open) return release(ready);
+		coming = ready;
+		const ctx = brush(now);
+		move(
+			RIDE_MS,
+			(share) => {
+				const t = share < 0.5 ? 2 * share * share : 1 - 2 * (1 - share) ** 2;
+				HOME.between(ctx, before, ready, { t, phase: t * TURNS, hedge });
+			},
+			() => settle(ready)
+		);
+	}
+	/** Makes this the day on the canvas. */
+	function settle(day: Ready) {
+		cancelAnimationFrame(step);
+		const before = shown;
+		shown = day;
+		coming = null;
+		if (before !== day) release(before);
+	}
+	/** The page opens: you ride in. */
+	function arrive(day: Ready) {
+		const { now, layers, moves } = day;
+		if (!moves || quiet()) return settle(day);
+		coming = day;
+		const ctx = brush(now);
+		move(
+			ARRIVE_MS,
+			(share) => {
+				const left = (1 - share) ** 3;
+				HOME.still(ctx, now, {
+					layers,
+					picture: moves,
+					phase: -left * TURNS,
+					aside: -left * 0.75 * now.view.w
+				});
+			},
+			() => settle(day)
+		);
+	}
 	$effect(() => {
-		if (!picture) return;
-		const before = last;
-		last = { at, picture };
-		if (!before || before.at === at) return;
-		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		clearTimeout(timer);
-		old = { picture: before.picture, way: at > before.at ? 1 : -1 };
-		rides++;
-		timer = setTimeout(() => (old = null), RIDE_MS);
+		const now = stage;
+		if (!now || !canvas) return;
+		const [name, day] = [nameOf(now), at];
+		untrack(() => {
+			const last = coming ?? shown;
+			if (last?.name === name && last.at === day) return;
+			void prepare(now, name, day);
+		});
 	});
-	onMount(() => {
-		const arrived = setTimeout(() => (fresh = false), 1000);
-		return () => clearTimeout(arrived);
+	// Everything stands still: the day, you, and the pole under the sign.
+	$effect(() => {
+		if (!shown || coming || leaving) return;
+		const { now, layers, picture } = shown;
+		HOME.still(brush(now), now, { layers, picture, board: settled ? spots?.board : null });
 	});
-	onDestroy(() => clearTimeout(timer));
+	// Start: you set off.
+	$effect(() => {
+		if (!leaving || !shown) return;
+		const { now, layers, moves } = shown;
+		if (!moves) return;
+		const ctx = brush(now);
+		move(
+			LEAVE_MS,
+			(share) => {
+				const far = share ** 2.2;
+				const aside = far * 1.1 * now.view.w;
+				HOME.still(ctx, now, { layers, picture: moves, phase: far * TURNS, aside });
+			},
+			() => undefined
+		);
+	});
 
 	/** Where a finger went down; null without one. */
 	let from: readonly [number, number] | null = null;
@@ -152,42 +312,23 @@ reader skips the drawing. When another day is chosen the land moves past and the
 
 <!-- The swipe is a shortcut: the days of the week are buttons in the card. -->
 <section
-	class={['pic', { wide, absent: view.look.absent, fresh, ride: old, leaving }]}
+	class={['pic', { wide, moving: !settled }]}
 	aria-label={m.day_today}
 	bind:clientWidth={w}
 	bind:clientHeight={h}
-	style:--ink={picture?.ink}
-	style:--way={old?.way ?? 1}
+	style:--ink={look?.ink}
+	style:--sky={look?.sky}
+	style:--floor={look?.floor}
+	style:--free="{free}px"
 	onpointerdown={(event) => (from = [event.clientX, event.clientY])}
 	onpointerup={pointerup}
 	onpointercancel={() => (from = null)}
 >
-	{#if picture}
-		{#key rides}
-			{#if old}
-				<Drawing art={old.picture.land} box={[0, 0, w, h]} class="layer out" />
-				<Drawing art={old.picture.front} box={[0, 0, w, h]} class="layer out" />
-			{/if}
-			<Drawing art={picture.land} box={[0, 0, w, h]} class="layer land come" />
-			{#if old}
-				<Drawing
-					art={old.picture.rider}
-					box={[0, 0, w, h]}
-					class="layer {old.picture.stays ? 'out' : 'before'}"
-				/>
-			{/if}
-			<Drawing
-				art={picture.rider}
-				box={[0, 0, w, h]}
-				class="layer who {picture.stays ? 'come' : 'next'}"
-			/>
-			<Drawing art={picture.front} box={[0, 0, w, h]} class="layer near come" />
-		{/key}
-	{/if}
+	<canvas bind:this={canvas} class={{ there: !!shown || !!coming }} aria-hidden="true"></canvas>
 
 	<div class="words" bind:offsetHeight={words}>
-		<h1>{view.title}</h1>
-		<p>{view.line}</p>
+		<h1 bind:offsetWidth={titled}>{view.title}</h1>
+		<p bind:offsetWidth={lined}>{view.line}</p>
 		{#if said}<p class="visually-hidden">{said}</p>{/if}
 		{#if warning}
 			<p class="care">
@@ -199,38 +340,39 @@ reader skips the drawing. When another day is chosen the land moves past and the
 		{/if}
 	</div>
 
-	{#if picture}
-		{#each labels as { text, x, y }, i (i)}
-			<span class="peak" aria-hidden="true" style:left="{x}px" style:top="{y}px">
-				{text}{#if target && !i && roomy}<small>{target}</small>{/if}
-			</span>
-		{/each}
-		{#if goal && picture.sign}
-			<!-- eslint-disable svelte/no-navigation-without-resolve -- the route resolves it -->
-			<a
-				class="sign"
-				href={goal.href}
-				aria-label="{goal.name} {goal.when}"
-				style:left="{picture.sign.x}px"
-				style:top="{picture.sign.y}px"
-				style:--size="{picture.sign.size}px"
-			>
-				<b>{goal.when}</b>
-			</a>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
-		{/if}
-	{/if}
-	{#if form && (!picture || picture.says)}
+	{#each labels as { text, x, y, first }, i (i)}
+		<span class="peak" aria-hidden="true" style:left="{x}px" style:top="{y}px">
+			{text}{#if target && first && roomy}<small>{target}</small>{/if}
+		</span>
+	{/each}
+	{#if goal && (spots?.board || !signW)}
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- the route resolves it -->
 		<a
-			class={[`says ${picture?.says?.where ?? ''}`, { hidden: !picture }]}
+			class={['sign', { hidden: !spots?.board }]}
+			href={goal.href}
+			aria-label="{goal.name} {goal.when}"
+			bind:offsetWidth={signW}
+			bind:offsetHeight={signH}
+			style:left="{spots?.board?.x ?? 0}px"
+			style:top="{spots?.board?.y ?? 0}px"
+		>
+			<b>{goal.when}</b>
+		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	{/if}
+	{#if form && (spots?.bubble || !sayW)}
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- the route resolves it -->
+		<a
+			class={['says', { hidden: !spots?.bubble }]}
 			href={form.href}
 			aria-label={m.form_label(form.word)}
-			bind:offsetWidth={balloon}
-			style:left="{picture?.says?.x ?? 0}px"
-			style:top="{picture?.says?.y ?? 0}px"
+			bind:offsetWidth={sayW}
+			bind:offsetHeight={sayH}
+			style:left="{spots?.bubble?.x ?? 0}px"
+			style:top="{spots?.bubble?.y ?? 0}px"
+			style:--tail="{spots?.bubble?.tail ?? 0}px"
 		>
-			<span class="bottle"><Drawing art={HOME.bottle(who, water)} box={[-6, -25, 12, 26]} /></span>
+			<span class="bottle"><Drawing art={HOME.bottle(water)} box={[-6, -25, 12, 26]} /></span>
 			{form.word}
 		</a>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -242,20 +384,21 @@ reader skips the drawing. When another day is chosen the land moves past and the
 		position: absolute;
 		inset: 0;
 		overflow: hidden;
+		/* The colors of the place, until its picture is painted. */
+		background: linear-gradient(var(--sky) 55%, var(--floor) 90%);
 		color: var(--ink);
 		touch-action: pan-y;
 	}
-	.pic.wide {
-		right: 25rem;
-	}
-	.pic :global(.layer) {
+	canvas {
 		position: absolute;
 		inset: 0;
+		display: block;
 		width: 100%;
 		height: 100%;
-		overflow: visible;
-		/* The color of every cast shadow. */
-		color: var(--home-shadow);
+		opacity: 0;
+	}
+	canvas.there {
+		opacity: 1;
 	}
 	.words {
 		position: absolute;
@@ -264,6 +407,7 @@ reader skips the drawing. When another day is chosen the land moves past and the
 		pointer-events: none;
 	}
 	.wide .words {
+		width: var(--free);
 		padding: 2.25rem 2.5rem 0;
 	}
 	.words > * {
@@ -285,7 +429,7 @@ reader skips the drawing. When another day is chosen the land moves past and the
 	p {
 		margin: 0.4rem 0 0;
 		font-size: 1.0625rem;
-		font-weight: 500;
+		font-weight: 600;
 	}
 	.wide p {
 		font-size: 1.375rem;
@@ -309,7 +453,7 @@ reader skips the drawing. When another day is chosen the land moves past and the
 		stroke-linecap: round;
 		stroke-linejoin: round;
 	}
-	/* What a hill is, on its top. */
+	/* What a mountain is, on its top. */
 	.peak {
 		position: absolute;
 		translate: -50% -100%;
@@ -324,7 +468,7 @@ reader skips the drawing. When another day is chosen the land moves past and the
 	.peak small {
 		display: block;
 		font-size: 0.875rem;
-		font-weight: 550;
+		font-weight: 600;
 	}
 	.wide .peak {
 		font-size: 1.1875rem;
@@ -332,56 +476,57 @@ reader skips the drawing. When another day is chosen the land moves past and the
 	.wide .peak small {
 		font-size: 1rem;
 	}
-	/* The goal: a road sign with the days left and the chequered flag on top. */
+	/* The goal: a green road sign with the days left, and the chequered flag on top. */
 	.sign {
 		position: absolute;
 		box-sizing: border-box;
 		display: grid;
-		grid-template-columns: minmax(0, 1fr);
 		place-items: center;
-		width: var(--size);
-		height: var(--size);
-		padding-top: calc(var(--size) * 0.14);
-		translate: -50% -100%;
-		overflow: hidden;
-		border: calc(var(--size) * 0.05) solid var(--poster-paper);
-		border-radius: 20%;
+		min-width: 66px;
+		padding: 15px 12px 7px;
+		border: 2px solid var(--home-sign);
+		border-radius: 10px;
 		background:
-			repeating-conic-gradient(var(--poster-ink) 0 25%, var(--poster-paper) 0 50%) 0 0 /
-				calc(var(--size) * 0.14) calc(var(--size) * 0.14) repeat-x,
+			repeating-conic-gradient(var(--poster-ink) 0 25%, var(--poster-paper) 0 50%) 3px 3px / 8px 8px
+				repeat-x,
 			var(--home-sign);
 		background-clip: padding-box;
 		color: var(--poster-paper);
 		text-align: center;
 		text-decoration: none;
-		box-shadow: 0 6px 14px var(--color-lift-soft);
+		box-shadow:
+			inset 0 0 0 2px var(--poster-paper),
+			0 5px 12px var(--color-lift-soft);
 	}
 	.sign b {
 		display: block;
 		width: min-content;
-		max-width: 100%;
-		font-size: max(0.875rem, calc(var(--size) * 0.21));
+		font-size: 0.9rem;
 		font-weight: 650;
-		line-height: 0.98;
+		line-height: 1.05;
 	}
 	.sign b::first-line {
-		font-size: calc(var(--size) * 0.42);
+		font-size: 1.45rem;
 		font-weight: 800;
-		letter-spacing: -0.04em;
 	}
-	/* What the body says, with the bottle: a full bottle is a fresh rider. */
+	.wide .sign b {
+		font-size: 1.05rem;
+	}
+	.wide .sign b::first-line {
+		font-size: 1.9rem;
+	}
+	/* What the body says, with the bottle: a full bottle is a fresh athlete. */
 	.says {
 		position: absolute;
 		display: inline-flex;
 		align-items: center;
-		gap: 0.4rem;
+		gap: 0.45rem;
 		min-height: 44px;
 		padding: 0 0.9rem 0 0.6rem;
-		translate: -100% -50%;
-		border-radius: 16px;
+		border-radius: 22px;
 		background: var(--poster-paper);
 		color: var(--poster-ink);
-		font-weight: 650;
+		font-weight: 700;
 		white-space: nowrap;
 		text-decoration: none;
 		box-shadow: 0 4px 14px var(--color-lift-soft);
@@ -390,39 +535,19 @@ reader skips the drawing. When another day is chosen the land moves past and the
 		min-height: 48px;
 		font-size: 1.125rem;
 	}
-	.says.hidden {
-		visibility: hidden;
-	}
+	/* Its point, at the head. */
 	.says::after {
 		content: '';
 		position: absolute;
-		left: 100%;
-		top: 50%;
-		width: 13px;
-		height: 15px;
-		translate: -2px -30%;
+		left: calc(var(--tail) - 8px);
+		top: calc(100% - 9px);
+		width: 16px;
+		height: 16px;
 		background: inherit;
-		clip-path: polygon(0 0, 100% 72%, 0 100%);
+		clip-path: polygon(0 30%, 100% 30%, 64% 100%);
 	}
-	.says.after {
-		translate: 0 -50%;
-	}
-	.says.after::after {
-		left: auto;
-		right: 100%;
-		translate: 2px -30%;
-		scale: -1 1;
-	}
-	.says.above {
-		translate: -30% -100%;
-	}
-	.says.above::after {
-		left: 30%;
-		top: 100%;
-		width: 18px;
-		height: 13px;
-		translate: -50% -2px;
-		clip-path: polygon(0 0, 100% 0, 40% 100%);
+	.hidden {
+		visibility: hidden;
 	}
 	.bottle {
 		width: 15px;
@@ -433,92 +558,18 @@ reader skips the drawing. When another day is chosen the land moves past and the
 		outline: 3px solid var(--poster-ink);
 		outline-offset: 2px;
 	}
-	/* Nobody was there: the place without color, and only the bike. */
-	.absent :global(:is(.land, .near)) {
-		filter: grayscale(0.82);
+	/* On the way the words wait for the place they belong to. */
+	.moving :is(.peak, .sign, .says) {
+		opacity: 0;
 	}
 	@media (prefers-reduced-motion: no-preference) {
-		/* To another day: the land moves past, the rider stays and the wheels turn. */
-		.ride :global(.out) {
-			animation: leave 0.72s cubic-bezier(0.35, 0.05, 0.2, 1) both;
+		.peak,
+		.sign,
+		.says {
+			transition: opacity 0.2s;
 		}
-		.ride :global(.come) {
-			animation: come 0.72s cubic-bezier(0.35, 0.05, 0.2, 1) both;
-		}
-		.ride :global(.land.come) {
-			mask: linear-gradient(calc(90deg * var(--way)), transparent, var(--poster-ink) 16%);
-		}
-		.ride :global(.before) {
-			animation: swap 0.5s both;
-		}
-		.ride :global(.next) {
-			animation: fade 0.16s 0.3s linear reverse both;
-		}
-		.ride :is(.peak, .sign, .says) {
-			animation: fade 0.3s 0.26s ease-out reverse both;
-		}
-		.ride .words {
-			animation: fade 0.3s ease-out reverse both;
-		}
-		.ride :global(.roll),
-		.leaving :global(.roll) {
-			animation: roll 0.72s cubic-bezier(0.35, 0.05, 0.2, 1);
-		}
-		/* The page opens: the rider rides in. */
-		.fresh :global(.who.next) {
-			animation: arrive 0.95s cubic-bezier(0.2, 0.6, 0.2, 1) both;
-		}
-		.fresh :global(.roll) {
-			animation: roll 0.95s cubic-bezier(0.2, 0.6, 0.2, 1);
-		}
-		.fresh :is(.says, .sign) {
-			animation: fade 0.35s 0.6s ease-out reverse both;
-		}
-		/* Start: the rider sets off. */
-		.leaving :global(.who.next) {
-			animation: off 0.54s cubic-bezier(0.6, 0, 0.9, 0.5) both;
-		}
-		.leaving .says {
-			visibility: hidden;
-		}
-	}
-	@keyframes come {
-		from {
-			transform: translateX(calc(100% * var(--way)));
-		}
-	}
-	@keyframes leave {
-		to {
-			transform: translateX(calc(-70% * var(--way)));
-		}
-	}
-	@keyframes fade {
-		to {
-			opacity: 0;
-		}
-	}
-	@keyframes swap {
-		0%,
-		90% {
-			opacity: 1;
-		}
-		100% {
-			opacity: 0;
-		}
-	}
-	@keyframes -global-roll {
-		from {
-			rotate: calc(-1.6turn * var(--way, 1));
-		}
-	}
-	@keyframes arrive {
-		from {
-			transform: translateX(-75%);
-		}
-	}
-	@keyframes off {
-		to {
-			transform: translateX(110%);
+		canvas {
+			transition: opacity 0.25s;
 		}
 	}
 </style>

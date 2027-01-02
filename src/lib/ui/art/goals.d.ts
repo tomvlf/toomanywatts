@@ -18,14 +18,9 @@ export interface GoalLook {
 	readonly run?: boolean;
 	/** The three colors of the hills: far away, halfway and close by. */
 	readonly ground: readonly [far: string, half: string, near: string];
-	/** The sport and lane of a goal on the water. */
+	/** The sport of a goal on the water. */
 	readonly sport?: 'swim' | 'row';
-	readonly water?: Readonly<{ wide: number; floats: boolean }>;
-	readonly full?: number;
-	readonly ink?: string;
-	/** The person and stroke of a goal on the water. */
-	readonly you?: (who?: 'man' | 'woman') => string;
-	readonly stroke?: (host: HTMLElement | SVGElement, at: number) => void;
+	/** The numbered buoy of a week. */
 	readonly stone?: (done: boolean) => string;
 	/** A water goal draws its own season. */
 	readonly season?: (input: GoalSeason) => string;

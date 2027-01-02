@@ -1,0 +1,278 @@
+// You from the side while you swim, row or lie in a hammock. OUTFIT comes from the page: 1 run, 2 swim,
+// 3 row.
+uniform vec3 thumb[2], palm[2];   // the way a thumb stands off the hand, and where the palm looks
+uniform float held;               // 1 when the hand on the right holds an oar
+// A ball around you saves work.
+uniform vec3 middle;
+uniform float radius;
+uniform vec3 loose[2];            // where the tail of her hair hangs, next to the head
+const vec3 SUN = normalize(vec3(0.55, 0.78, 0.16));
+// An open hand with four fingers and a thumb; around an oar they bend.
+float handOf(vec3 p, int i) {
+	float k = mix(1.0, 0.9, her), grips = i == 0 ? held : 0.0;
+#ifdef BOAT
+	grips = 1.0;
+#endif
+	vec3 q = p - wr[i];
+	q = vec3(dot(q, thumb[i]), dot(q, hand[i]), dot(q, palm[i])) / k;
+	float d = cap(q, vec3(0, -3, 0), vec3(0, 2, 0), 2.5, 2.6);
+	d = smin(d, ell(q - vec3(0, 5.6, 0), vec3(4.3, 5.4, 1.9)), 2.0);
+	d = smin(d, ell(q - vec3(2.9, 3.6, 0.9), vec3(2.0, 3.6, 1.7)), 1.2);
+	float f = 1e3;
+	for (int j = 0; j < 4; j++) {
+		float x = 3.1 - 2.05 * float(j), size0 = j == 1 ? 1.0 : j == 3 ? 0.78 : 0.93;
+		vec3 a = vec3(x, 9.2 - 0.5 * abs(float(j) - 1.0), 0.0);
+		vec3 b = a + mix(vec3(-0.1, 4.6 * size0, 0.9), vec3(0, 2.2, 4.2), grips);
+		vec3 c = b + mix(vec3(-0.2, 3.7 * size0, 1.7), vec3(0, -3.6, 2.0), grips);
+		f = min(f, min(cap(q, a, b, 1.08, 0.98), cap(q, b, c, 0.98, 0.8)));
+	}
+	d = smin(d, f, 0.7);
+	vec3 a = vec3(3.8, 3.4, 0.9), b = a + mix(vec3(2.0, 3.0, 0.8), vec3(0.6, 2.0, 3.0), grips), c = b + mix(vec3(0.5, 3.1, 0.5), vec3(-1.0, 2.0, 2.4), grips);
+	return smin(d, min(cap(q, a, b, 1.45, 1.15), cap(q, b, c, 1.15, 0.9)), 0.8) * k;
+}
+// A bare foot with five toes.
+float foot(vec3 p, int i) {
+	vec3 q = inFoot(p, i); q.x *= i == 0 ? 1.0 : -1.0;
+	float d = ell(q - vec3(0, -4.2, -2.4), vec3(3.3, 3.6, 4.0));
+	d = smin(d, cap(q, vec3(0, -0.5, 0), vec3(0.2, -5.0, 9.0), 3.5, 2.5), 3.0);
+	d = smin(d, ell(q - vec3(0.5, -5.9, 9.6), vec3(4.6, 1.9, 6.0)), 2.4);
+	float f = 1e3;
+	for (int j = 0; j < 5; j++) {
+		float u = float(j);
+		vec3 a = vec3(-2.9 + 1.75 * u, -6.1, 13.4 - 0.34 * u * u), b = a + vec3(0.05 * u, -0.3, 3.2 - 0.34 * u);
+		f = min(f, cap(q, a, b, j == 0 ? 1.45 : 1.0, j == 0 ? 1.35 : 0.85));
+	}
+	return smax(smin(d, f, 0.5), -q.y - 7.5, 0.5);
+}
+float goggles(vec3 q) { q.x = abs(q.x); return ell(q - vec3(3.7, 0.1, 8.0), vec3(3.3, 2.3, 1.7)); }
+vec2 map(vec3 p) {
+	vec2 r = vec2(1e5, 0);
+	#ifdef BOAT
+	boatParts(r, p);
+	#endif
+	#ifdef REST
+	nearer(r, hammock(p), 26.0); nearer(r, ropes(p), 27.0); nearer(r, sleeper(p), 30.0);
+	#endif
+	float around = length(p - middle) - radius;
+	if (around > 8.0) { r.x = min(r.x, around); return r; }
+	float t = torso(p), a = 1e5, l = 1e5, legs = 1e5, sleeve = 1e5, both = 1e5;
+	vec3 c = into(p, top, chestAxes), b = into(p, hips, pelvisAxes);
+	float x = abs(c.x);
+	// The collar bones, and on a bare chest the lines of the belly.
+	t = smin(t, cap(vec3(x, c.yz), vec3(1.8, -1.6, 4.6), vec3(14.0 * mix(1.0, WIDTH, her), -0.2, 1.8), 1.1, 1.0), 1.6);
+#if OUTFIT == 2
+	if (her < 0.5 && c.z > 0.0) {
+		// The middle line, three lines across and the edges of the belly.
+		float rows = 1e3;
+		for (int j = 0; j < 3; j++) rows = min(rows, length(vec2(max(x - 4.6, 0.0), c.y + 24.5 + 5.4 * float(j) + 0.12 * x)));
+		float mid = length(vec2(x, max(c.y + 12.0, 0.0) + max(-c.y - 43.0, 0.0)));
+		float side = length(vec2(x - 7.0 + 0.1 * (c.y + 30.0), max(c.y + 23.0, 0.0) + max(-c.y - 44.0, 0.0)));
+		t += 0.42 * exp(-mid * mid * 0.9) + 0.34 * exp(-rows * rows * 1.3) + 0.3 * exp(-side * side * 0.5);
+	}
+#endif
+	for (int i = 0; i < 2; i++) {
+		float one = arm(p, i), two = thigh(p, i), low = calf(p, i), h = handOf(p, i);
+		// The bones on both sides of the ankle.
+		low = smin(low, min(length(p - an[i] - vec3(3.1, 0.3, 0)), length(p - an[i] + vec3(3.1, 0.3, 0))) - 1.3, 1.6);
+		both = min(both, two);
+		a = min(a, smin(one, h, 1.4)); l = min(l, smin(two, low, 4.0));
+		float s = along(p, hp[i], kn[i]);
+#if OUTFIT == 0
+		sleeve = min(sleeve, smax(one - 0.6, (along(p, sh[i], el[i]) - 0.64) * 29.0, 0.4));
+		legs = min(legs, smax(two - 0.45, (s - 0.72) * 44.0, 0.4));
+		nearer(r, smax(low - 0.35, (along(p, an[i], kn[i]) - 0.42) * 43.0, 0.4), 10.0);
+		nearer(r, shoe(p, i), 11.0); nearer(r, underfoot(p, i, 1.4), 12.0);
+		vec3 g = p - wr[i];
+		nearer(r, smax(smin(one, h, 1.4) - 0.3, max(dot(g, hand[i]) - 10.5, -dot(g, hand[i]) - 3.5), 0.3), 17.0);
+#elif OUTFIT == 2
+		if (her < 0.5) legs = min(legs, smax(two - 0.35, (s - 0.66) * 44.0, 0.4));
+		l = smin(l, foot(p, i), 1.5);
+#else
+		#if OUTFIT == 1
+		legs = min(legs, leg0(p, i, two));
+		#else
+		legs = min(legs, smax(two - 0.45, (s - 0.68) * 44.0, 0.4));
+		#endif
+		#ifdef REST
+		l = smin(l, foot(p, i), 1.5);
+		#else
+		nearer(r, smax(low - 0.35, (along(p, an[i], kn[i]) - 0.2) * 43.0, 0.4), 10.0);
+		nearer(r, shoe(p, i), 11.0); nearer(r, underfoot(p, i, 2.9), 12.0);
+		#endif
+#endif
+	}
+	float n = neck(p), h = face(p);
+	// The two cords of the neck that come together between the collar bones.
+	n = smin(n, cap(vec3(x, c.yz), vec3(1.5, -0.6, 4.4), vec3(mix(5.2, 3.6, her), 10.0, 0.5), 1.3, mix(1.5, 1.1, her)), 1.6);
+	float body = smin(smin(smin(t, n, 3.0), a, 3.2), l, 3.0);
+	nearer(r, smin(body, h, 1.4), h < body ? 3.0 : 2.0);
+	// The clothes.
+	float waist = b.y - 4.0, seat = smin(t, both, 4.0);
+#if OUTFIT == 0
+	float shirt = smin(smax(seat - 0.9, -b.y - 4.5, 0.5), sleeve, 3.0);
+	shirt = min(shirt, smax(n - 0.9, abs(c.y - 3.2 - 0.12 * c.z) - 2.3, 0.5));
+	shirt += 0.1 * sin(c.y * 0.5 + 0.35 * x) * smoothstep(-22.0, -36.0, c.y);
+	nearer(r, shirt, 1.0);
+	nearer(r, smax(smin(t - 0.4, legs, 3.0), waist, 0.6), 5.0);
+	nearer(r, helmet(p), 6.0);
+#elif OUTFIT == 1
+	// The shorts, and a shirt that always hangs over them.
+	float pants = smin(smax(t - 1.1, -b.y - 17.0, 0.6), legs, 2.5);
+	float shirt = smax(smax(smin(t - 0.8, pants - 0.7, 2.0), -armHole(c), 0.5), -neckHole(c, 8.0), 0.5);
+	shirt += 0.12 * sin(c.y * 0.5 + 0.35 * x) * smoothstep(-18.0, -32.0, c.y);
+	nearer(r, smax(shirt, -b.y - 3.5, 0.5), 1.0);
+	nearer(r, smax(pants, waist, 0.5), 5.0);
+	nearer(r, capOf(p), 6.0);
+#elif OUTFIT == 2
+	if (her > 0.5) {
+		float suit = smax(smax(t - 0.45, -armHole(c), 0.4), -neckHole(c, 12.0), 0.4);
+		vec3 h0 = vec3(abs(b.x), b.yz);
+		nearer(r, smax(suit, dot(h0.xy - vec2(4.6, -11.0), normalize(vec2(0.72, -0.69))), 0.4), 1.0);
+	} else nearer(r, smax(smin(t - 0.35, legs, 3.0), waist + 2.5, 0.5), 5.0);
+	vec3 q = inHead(p);
+	nearer(r, smax(ell(q - vec3(0, 2.6, -0.7), vec3(8.0, 9.5, 9.8)), -(q.y - 2.2 + 0.24 * (q.z - 4.0) * step(q.z, 4.0) - 0.02 * q.x * q.x), 0.5), 6.0);
+	nearer(r, goggles(q), 4.0);
+	nearer(r, smax(goggles(q + vec3(0, 0, 0.5)) - 0.75, q.z - 8.6, 0.3), 8.0);
+#else
+	float suit = smax(smax(t - 0.7, -armHole(c), 0.5), -neckHole(c, 8.0), 0.5);
+	suit = smin(suit, legs, 3.0);
+	nearer(r, suit, 1.0);
+	nearer(r, capOf(p), 6.0);
+#endif
+#if OUTFIT != 2
+	nearer(r, glasses(inHead(p)), 4.0);
+	if (her > 0.5) {
+		// The hair hangs over one shoulder.
+		vec3 q = inHead(p);
+		// From the side it is a tail that hangs down from the back of the cap.
+		float d = smin(cap(q, vec3(0, 3.0, -9.0), loose[0], 1.8, 3.0), cap(q, loose[0], loose[1], 3.0, 0.7), 2.0);
+		nearer(r, d + 0.08 * sin(q.x * 2.6 + q.y * 0.3), 13.0);
+		nearer(r, length(q - vec3(0, 3.0, -9.6)) - 2.1, 14.0);
+	}
+#endif
+	nearer(r, straps(p), 7.0);
+	// A watch with a bright face.
+	vec3 w = mix(el[0], wr[0], 0.9), y = normalize(wr[0] - el[0]);
+	nearer(r, max(arm(p, 0) - 0.45, abs(dot(p - w, y)) - 1.25), 15.0);
+	vec3 z = normalize(vec3(0.45, 0, -1) - y * dot(vec3(0.45, 0, -1), y)), g = p - w - z * 3.3;
+	nearer(r, box3(vec3(dot(g, cross(y, z)), dot(g, y), dot(g, z)), vec3(2.2, 2.5, 0.9), 0.6), 16.0);
+	return r;
+}
+Tones paints(vec3 p, float id) {
+	vec3 c = into(p, top, chestAxes), b = into(p, hips, pelvisAxes), q = inHead(p);
+	int i = p.x > hips.x ? 0 : 1;
+#ifdef BOAT
+	if (id >= 22.0) return boatInk(p, id);
+#endif
+#ifdef REST
+	if (id == 26.0) return cloth(p);
+	if (id == 27.0) return white();
+	if (id == 30.0) return fur(p);
+#endif
+	if (id == 15.0 || id == 7.0) return coal();
+	if (id == 16.0) {
+		vec3 w = mix(el[0], wr[0], 0.9), y = normalize(wr[0] - el[0]);
+		return pick(abs(dot(p - w, y)) < 1.7 && abs(p.x - w.x - 1.3) < 1.45, gold(), coal());
+	}
+	if (id == 14.0) return gold();
+	if (id == 13.0) return hair();
+	if (id == 17.0) { float s = dot(p - wr[i], hand[i]); return pick(s > 9.6 || s < -2.7, white(), shorts()); }
+	if (id == 8.0) return coal();
+	if (id == 4.0) return glassInk(q);
+#if OUTFIT == 0
+	if (id == 6.0) return helmetInk(p);
+	if (id == 11.0 || id == 12.0) {
+		vec3 f = inFoot(p, i);
+		if (id == 12.0) return coal();
+		if (f.z > 3.0 && f.z < 12.5 && abs(fract((f.z - 3.0) * 0.28) - 0.5) < 0.22 && f.y > -5.0) return white();
+		return coral();
+	}
+	if (id == 10.0) {
+		float s = along(p, an[i], kn[i]);
+		if (s > 0.32 && s < 0.35) return gold();
+		if (s > 0.24 && s < 0.3) return kit();
+		return white();
+	}
+	if (id == 5.0) { float s = along(p, hp[i], kn[i]); return pick(s > 0.675, kit(), pick(s > 0.655, white(), shorts())); }
+	if (id == 1.0) {
+		float x = abs(c.x);
+		for (int j = 0; j < 2; j++) {
+			float s = along(p, sh[j], el[j]);
+			if (s > 0.12 && x > 15.2 * mix(1.0, WIDTH, her) && length(p - mix(sh[j], el[j], s)) < 6.9 + 1.5 * smoothstep(0.4, 0.1, s)) return pick(s > 0.53, white(), pick(s > 0.495, gold(), kit()));
+		}
+		if (neck(p) < 2.4 && c.y > -1.0) return shorts();
+		if (c.z > 0.0 && x < 0.36) return shorts();
+		if (c.y < -21.0 && c.y > -27.5) return white();
+		if (c.y < -27.5 && c.y > -29.0) return gold();
+		if (b.y < -3.7) return white();
+		return kit();
+	}
+#elif OUTFIT == 2
+	if (id == 6.0) return pick(abs(q.x) < 1.25, white(), gold());
+	if (id == 5.0) {
+		if (b.y > -1.6) return kit();
+		if (abs(b.x) < 1.9 && b.z > 0.0 && b.y > -7.5 && abs(abs(b.x) - 0.35 - 0.22 * (-1.6 - b.y)) < 0.34) return white();
+		vec3 a = hp[i], k = kn[i]; float s = along(p, a, k);
+		if (s > 0.625) return kit();
+		return pick(abs(b.z + 0.5) < 2.6 && abs(b.x) > 12.0, white(), shorts());
+	}
+	if (id == 1.0) {
+		if (c.y < -21.5 && c.y > -26.0) return white();
+		if (c.y < -26.0 && c.y > -27.3) return gold();
+		if (neckHole(c, 12.0) < 0.8 || armHole(c) < 0.7) return shorts();
+		return kit();
+	}
+#else
+	if (id == 6.0) return pick(length(vec2(q.x, q.y - 7.6)) < 1.7 && q.z > 2.0, coral(), capInk(p));
+	if (id == 11.0) {
+		vec3 f = inFoot(p, i);
+		if (f.z > 2.0 && f.z < 9.0 && abs(f.x) < 2.3 && abs(fract(f.z * 0.55 + abs(f.x) * 0.16) - 0.5) < 0.2) return white();
+	}
+	if (id == 11.0 || id == 12.0) return trainerInk(p, id);
+	if (id == 10.0) { float s = along(p, an[i], kn[i]); return pick(s > 0.14 && s < 0.17, kit(), white()); }
+	float s = along(p, hp[i], kn[i]);
+	#if OUTFIT == 1
+	if (id == 5.0) {
+		if (abs(b.x) > 12.0 && abs(b.z + 0.5) < 2.6 && b.y < 3.0) return white();
+		return pick(s > mix(0.465, 0.365, her), kit(), shorts());
+	}
+	#endif
+	if (id == 1.0) {
+	#if OUTFIT == 3
+		if (s > 0.63 && c.y < -40.0) return pick(s > 0.645, kit(), white());
+		if (b.y < 4.0) return pick(abs(b.x) > 12.0 && abs(b.z + 0.5) < 2.6, white(), shorts());
+		if (b.y < 5.0) return white();
+	#endif
+		if (armHole(c) < 0.9) return shorts();
+		if (neckHole(c, 8.0) < 1.3) return white();
+		if (c.y < -21.0 && c.y > -27.5) return white();
+		if (c.y < -27.5 && c.y > -29.0) return gold();
+		return kit();
+	}
+#endif
+	if (id == 3.0) {
+		if (q.z < 1.2 && q.y > -3.0 && length(vec2(q.y + 1.4, q.z + 1.0)) > 2.9 && abs(q.x) > 5.5) return hair();
+		return mouth(q);
+	}
+#if OUTFIT == 2
+	if (id == 2.0 && her < 0.5) {
+		if (length(vec2(abs(c.x) - 8.6, c.y + 16.2)) < 1.0 && c.z > 0.0) return Tones(vec3(0.58, 0.3, 0.23), vec3(0.72, 0.42, 0.33), vec3(0.83, 0.55, 0.44), vec3(0.88, 0.62, 0.5));
+		if (length(vec2(b.x, (b.y - 7.0) * 0.7)) < 0.6 && b.z > 0.0) return Tones(vec3(0.5, 0.26, 0.2), vec3(0.58, 0.32, 0.25), vec3(0.66, 0.4, 0.31), vec3(0.7, 0.44, 0.35));
+	}
+#endif
+	return skin();
+}
+float shines(float id) {
+	if (id == 4.0) return 0.95;
+	if (id == 6.0 || id == 16.0 || id == 18.0 || id == 21.0) return 0.6;
+	if (id == 2.0 || id == 3.0) return 0.3;
+	return id == 13.0 ? 0.5 : id == 11.0 ? 0.3 : 0.0;
+}
+vec4 look(vec2 s) {
+	vec4 c = seen(s, PITCH, 1100.0, SUN, GROUND, 0.0);
+	#ifdef BOAT
+	// What is under the water fades.
+	c *= smoothstep(-15.0, 0.0, hitY) * 0.75 + 0.25 * step(0.0, hitY);
+	#endif
+	return c;
+}

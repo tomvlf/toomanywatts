@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-/** What kind of day it is; it decides the place, the colors and how the rider sits. */
+import type { Brush } from './paint.js';
+import type { DayScene } from './scene.js';
+import type { SceneView, WorkoutSteps } from './scene-view.js';
+import type { SidePose } from './sides.js';
+
+/** What kind of day it is; it decides the place, the colors and how you look. */
 export type HomeKind =
 	| 'hard'
 	| 'medium'
@@ -16,7 +21,7 @@ export type HomeKind =
 	| 'goal'
 	| 'new';
 /** A workout as pairs: how many minutes, and how hard as a share of the threshold (1 is FTP). */
-export type HomeSteps = readonly (readonly [minutes: number, share: number])[];
+export type HomeSteps = WorkoutSteps;
 /** Who is in the picture. */
 export type HomePerson = 'man' | 'woman';
 
@@ -24,70 +29,106 @@ export type HomePerson = 'man' | 'woman';
 export type HomeLook = Readonly<{
 	/** The kind of day. */
 	kind: HomeKind;
+	/** The sport of the goal, for the day of the goal. */
+	sport?: string;
 	/** The workout; needed for hard, medium, easy, long and run. */
 	steps?: HomeSteps;
-	/** Whether there will be minutes above the hills; leaves room for them. */
+	/** Whether there will be words above the mountains; leaves room for them. */
 	written?: boolean;
-	/** The session is done: arms up, and flags on the hills. */
+	/** The session is done: arms up, and flags on the mountains. */
 	done?: boolean;
 	/** The coach holds the session back: a closed road. */
 	held?: boolean;
 	/** A past day without a recording: only the bike. */
 	absent?: boolean;
-	/** The lights on the bike are on. */
-	lamp?: boolean;
-	/** It is night. */
-	dark?: boolean;
-	/** Man or woman, as chosen on the Athlete page. */
-	who: HomePerson;
-	/** How full the bottles are, from 0 to 1. */
-	water: number;
 }>;
 
 /** The room for the picture, in pixels. */
 export type HomeSize = Readonly<{
-	/** The width of the picture. */
 	w: number;
-	/** The height of the picture. */
 	h: number;
-	/** Whether the panel stands beside the picture instead of over it. */
-	wide: boolean;
+	/** The width that the card beside it leaves free. */
+	free: number;
 	/** The top of the card that lies over the picture. */
-	card: number;
+	foot: number;
 	/** Where the words above end. */
 	words: number;
-	/** Whether there is a goal, so a road sign. */
-	sign: boolean;
-	/** The width of the balloon with the form; 0 without one. */
-	balloon: number;
+	/** Whether the card stands beside the picture instead of over its foot. */
+	wide: boolean;
+	/** Canvas pixels for one pixel of the page. */
+	q: number;
 }>;
 
-/** The drawn picture and the places of the words on it. */
-export type HomePicture = Readonly<{
-	/** The color of the words on this picture. */
+/** A measured day: what you look like, the colors of the place, and what the worker has to paint. */
+export type HomeStage = Readonly<{
+	look: HomeLook;
+	sport: string;
+	/** Null when nobody was there. */
+	figure: SidePose | null;
+	water: boolean;
+	free: number;
+	foot: number;
+	view: SceneView;
 	ink: string;
-	/** The rider belongs to this place and does not travel to another day. */
-	stays: boolean;
-	/** Everything behind the rider. */
-	land: string;
-	/** The rider. */
-	rider: string;
-	/** What stands in front of the rider. */
-	front: string;
-	/** The tops of the hard parts, for the minutes above them. */
-	tops: readonly Readonly<{ x: number; y: number; min: number }>[];
-	/** The road sign: the middle of its lower edge, and its size; null without a goal. */
-	sign: Readonly<{ x: number; y: number; size: number }> | null;
-	/** The balloon with the form: the point it stands at, and on which side; null without a head. */
-	says: Readonly<{ where: '' | 'after' | 'above'; x: number; y: number }> | null;
+	sky: string;
+	floor: string;
+	scene: DayScene;
+}>;
+/** A box: left, top, right, bottom. */
+export type HomeBox = readonly [left: number, top: number, right: number, bottom: number];
+/** Where the words go. */
+export type HomeWords = Readonly<{
+	/** The sign with the goal. */
+	board: Readonly<{ x: number; y: number; w: number; h: number }> | null;
+	/** The bubble with the form, and where its point is from its left. */
+	bubble: Readonly<{ x: number; y: number; tail: number }> | null;
+	/** The tops of the hard parts, just above them. */
+	tops: readonly Readonly<{ x: number; y: number }>[];
+	/** What no other words may cover. */
+	taken: readonly HomeBox[];
+}>;
+/** A day that is ready to be copied onto the canvas. */
+export type HomeDay = Readonly<{
+	now: HomeStage;
+	layers: readonly ImageBitmap[];
+	/** You standing still, and the sheet of you in motion; null when there is none. */
+	picture: ImageBitmap | null;
+	moves: ImageBitmap | null;
 }>;
 
 /** Home's drawings. */
 export const HOME: Readonly<{
-	/** The whole picture of a day. */
-	picture: (look: HomeLook, size: HomeSize) => HomePicture;
-	/** One day of the week as a small landscape of w by h pixels. */
-	tile: (kind: Exclude<HomeKind, 'new'>, steps: HomeSteps | null, w: number, h: number) => string;
-	/** The bottle in the balloon, for a box of 12 by 26 that starts at -6, -25. */
-	bottle: (who: HomePerson, water: number) => string;
+	/** What you look like in motion, for poses that only stand still. */
+	MOVING: Readonly<Partial<Record<SidePose, SidePose>>>;
+	/** The bottle in the bubble with the form, for a box of 12 by 26 that starts at -6, -25. */
+	bottle: (full: number) => string;
+	stage: (look: HomeLook, size: HomeSize) => HomeStage;
+	words: (
+		stage: HomeStage,
+		sizes: Readonly<{
+			sign: readonly [w: number, h: number] | null;
+			says: readonly [w: number, h: number] | null;
+			/** How far the title and the line under it reach. */
+			reach: number;
+		}>
+	) => HomeWords;
+	/** Whether two boxes touch. */
+	hit: (a: HomeBox, b: HomeBox, room?: number) => boolean;
+	still: (
+		ctx: Brush,
+		now: HomeStage,
+		more: Readonly<{
+			layers: readonly ImageBitmap[];
+			picture: ImageBitmap | null;
+			board?: HomeWords['board'];
+			phase?: number | null;
+			aside?: number;
+		}>
+	) => void;
+	between: (
+		ctx: Brush,
+		from: HomeDay,
+		to: HomeDay,
+		moment: Readonly<{ t: number; phase: number; hedge: ImageBitmap | null }>
+	) => void;
 }>;

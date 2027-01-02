@@ -1,30 +1,22 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	import { phrase } from '$lib/ui/phrases';
-	// The Time machine "Sunny side": you today against you on any day of the last year, in numbers,
-	// on a known climb or race, in the power or pace you hold for any time, and in two bottles. The picture
-	// stands first with the answer in words; the panel under it on a phone and to its right on a
-	// wide screen holds the tabs, the places, the year and the three buttons. Ported from
-	// docs/prototypes/time-machine/1-sunny-side.html.
-	import { tick } from 'svelte';
+	// The Time machine: you today next to you on any day of the last year, in numbers, on a known climb
+	// or race, in the power or pace you hold for any time, and in two bottles. The picture stands first
+	// with the answer in words; the panel under it on a phone and to its right on a wide screen holds
+	// the tabs, the places, the year and the three buttons.
+	import { onDestroy, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { observeHeight } from '$lib/ui/height';
 	import { EMPTY } from '$lib/ui/art/empty.js';
-	import type { WATERTIME } from '$lib/ui/art/water-time.js';
-	import { isWaterGoal, waterDrawing, waterSport } from '$lib/ui/art/water-load';
+	import type { Person } from '$lib/ui/art/figure-files';
+	import Mini from '$lib/ui/art/Mini.svelte';
+	import type { ClimbName } from '$lib/ui/art/scene-view.js';
+	import { TIME, type RaceName } from '$lib/ui/art/time.js';
 	import { getSport, sportName, type Sport, type SportId } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
-	import alpe from './thumbs/alpe.webp';
-	import city from './thumbs/city.webp';
-	import five from './thumbs/five.webp';
-	import flat from './thumbs/flat.webp';
-	import galibier from './thumbs/galibier.webp';
-	import halfway from './thumbs/halfway.webp';
-	import huy from './thumbs/huy.webp';
-	import ten from './thumbs/ten.webp';
-	import ventoux from './thumbs/ventoux.webp';
 	import {
 		figuresOn,
 		firstKnownDay,
@@ -45,6 +37,7 @@
 	import NumbersView from './NumbersView.svelte';
 	import PowerView from './PowerView.svelte';
 	import RoadView from './RoadView.svelte';
+	import { timeShelf } from './shelf';
 	import { OPENING_SECONDS, openingStop, stopNear, stopsFor } from './power';
 	import { bottleWords, climbWords, numbersWords, powerWords, type Words } from './answer';
 	import { rows, thanText, thenText, timeText } from './words';
@@ -57,6 +50,7 @@
 		result,
 		sports,
 		sport,
+		who = 'man',
 		onSport
 	}: {
 		/** Null while the read is still running. */
@@ -65,6 +59,8 @@
 		sports: readonly Sport[];
 		/** The chosen sport. */
 		sport: SportId;
+		/** Man or woman, as chosen on the Athlete page. */
+		who?: Person;
 		/** Called when another sport is chosen. */
 		onSport: (id: SportId) => void;
 	} = $props();
@@ -284,9 +280,17 @@
 	let says = $state<HTMLElement>();
 	/** The height of the words, in pixels. */
 	let low = $state(0);
+	/** How far to the right the last line of the words goes, in pixels. */
+	let reach = $state(0);
 	$effect(() => {
 		if (!says) return;
 		return observeHeight(says, (height) => (low = height));
+	});
+	$effect(() => {
+		void [words, low, width];
+		if (!says) return;
+		reach =
+			says.lastElementChild!.getBoundingClientRect().right - says.getBoundingClientRect().left;
 	});
 	/** Lets the keyboard go from tab to tab. */
 	async function tabKey(event: KeyboardEvent) {
@@ -325,46 +329,23 @@
 	}
 	/** The sport whose icon is shown. */
 	const iconSport = $derived(getSport(sport).ok ? sport : 'ride');
-	/** The Time machine's water drawings and their list thumbnails, loaded only on the water. */
-	let waterArt = $state<typeof WATERTIME | null>(null);
-	const water = $derived(waterSport(iconSport) ? iconSport : null);
-	$effect(() => {
-		let active = true;
-		waterArt = null;
-		if (water)
-			void waterDrawing(water, 'time').then((art) => {
-				if (active) waterArt = art;
-			});
-		return () => {
-			active = false;
-		};
-	});
-	/** The words take the poster's ink on Climbs and the athlete's on Bottles. */
-	const artInk = $derived(
-		tab === 'road' && place
-			? `var(--poster-${place.id}-ink)`
-			: tab === 'bottles'
-				? 'var(--athlete-ink)'
-				: 'var(--time-ink)'
+	/** The painted landscapes and the pictures of you, for all tabs. */
+	const shelf = timeShelf();
+	onDestroy(() => shelf.lands.clear());
+	/** The land of a place, for its small picture. */
+	const landOf = (id: string) => TIME.RACES[id as RaceName] ?? (id as ClimbName);
+	/** The size of a small picture of a place, in pixels. */
+	const [THUMB_W, THUMB_H] = [64, 44];
+	/** Whether the places stand below each other with a picture; only then are those painted. */
+	const pictures = $derived(width >= 692 && height > 480);
+	/** The colors of the picture: its words and the sky behind them. */
+	const look = $derived(
+		TIME.look(
+			tab === 'road' ? 'course' : tab,
+			iconSport,
+			tab === 'road' && place ? (place.id as ClimbName | RaceName) : undefined
+		)
 	);
-	/** The color behind the picture. */
-	const artSky = $derived(
-		tab === 'road' && place
-			? `var(--poster-${place.id}-${isWaterGoal(place.id) ? 'sky' : 'sky-1'})`
-			: 'var(--time-sky)'
-	);
-	/** A place's picture as a small thumbnail for the wide place rows, photographed from the prototype. */
-	const thumbs: Readonly<Record<string, string>> = {
-		ventoux,
-		alpe,
-		galibier,
-		huy,
-		flat,
-		five,
-		ten,
-		halfway,
-		city
-	};
 </script>
 
 <div class="time" bind:clientWidth={width} bind:clientHeight={height}>
@@ -392,8 +373,8 @@
 				id="time-stage"
 				role="tabpanel"
 				aria-labelledby="time-tab-{tab}"
-				style:color={artInk}
-				style:background={artSky}
+				style:--ink={look.ink}
+				style:--sky={look.sky}
 			>
 				<div class="says" aria-live="polite" style:--sports={sports.length} bind:this={says}>
 					<p class="line">{words.line}</p>
@@ -425,9 +406,19 @@
 					{/each}
 				</fieldset>
 				{#if tab === 'numbers'}
-					<NumbersView {low} rows={table} {other} sport={iconSport} />
+					<NumbersView {low} {reach} rows={table} {other} sport={iconSport} {who} {shelf} />
 				{:else if tab === 'road' && place}
-					<RoadView {low} sport={iconSport} {place} now={nowSeconds} then={thenSeconds} {start} />
+					<RoadView
+						{low}
+						sport={iconSport}
+						{place}
+						now={nowSeconds}
+						then={thenSeconds}
+						{other}
+						{start}
+						{who}
+						{shelf}
+					/>
 				{:else if tab === 'power' && now && then}
 					<PowerView
 						{low}
@@ -439,6 +430,8 @@
 						{stops}
 						{stop}
 						{other}
+						{who}
+						{shelf}
 						onStop={(next) => (pickedSeconds = stops[next]!)}
 						onRelease={announceNow}
 					/>
@@ -450,6 +443,8 @@
 						then={loadOn(data, day)}
 						{other}
 						{most}
+						{who}
+						{shelf}
 					/>
 				{/if}
 				{#if missing}<a class="go missing" href={resolve('/athlete')}>{missing}</a>{/if}
@@ -479,15 +474,14 @@
 								aria-pressed={row.id === place?.id}
 								onclick={() => choosePlace(row.id)}
 							>
-								{#if waterArt && isWaterGoal(row.id)}
-									<Drawing
-										art={waterArt.thumb(row.id, 60, 44)}
-										box={[0, 0, 60, 44]}
-										fit="xMidYMid slice"
+								{#if pictures}
+									<Mini
+										place={landOf(row.id)}
+										steps={[[1, 0.8]]}
+										w={THUMB_W}
+										h={THUMB_H}
 										class="thumb"
 									/>
-								{:else if thumbs[row.id]}
-									<img class="thumb" src={thumbs[row.id]} alt="" width="60" height="44" />
 								{/if}
 								<span>{row.name}</span>
 								<b>{row.better === null ? '--' : timeText(row.better)}</b>
@@ -501,7 +495,6 @@
 						{day}
 						{quick}
 						{canPick}
-						sport={iconSport}
 						onDrag={drag}
 						onQuick={jump}
 						onRelease={announceNow}
@@ -558,6 +551,28 @@
 		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
+		background: var(--sky);
+		color: var(--ink);
+	}
+	/* A name or a value on the picture: light for today, dark for the other day. */
+	.art :global(.pin) {
+		position: absolute;
+		padding: 0 0.75em;
+		border-radius: 1rem;
+		background: var(--poster-paper);
+		color: var(--time-ink);
+		font-size: 0.9375rem;
+		font-weight: 600;
+		line-height: 1.85;
+		white-space: nowrap;
+		pointer-events: none;
+	}
+	.art :global(.pin b) {
+		font-weight: 800;
+	}
+	.art :global(.pin.then) {
+		background: var(--time-dusk);
+		color: var(--poster-paper);
 	}
 	.says {
 		position: relative;
@@ -587,6 +602,7 @@
 		text-wrap: balance;
 	}
 	.says .more {
+		width: fit-content;
 		margin: 0.4rem 0 0;
 		font-size: 1.0625rem;
 	}
@@ -687,7 +703,6 @@
 		font-weight: 600;
 		white-space: nowrap;
 	}
-	.spots :global(.thumb),
 	.spots b {
 		display: none;
 	}
@@ -814,9 +829,7 @@
 			text-align: left;
 		}
 		.spots :global(.thumb) {
-			display: block;
-			width: 60px;
-			height: 44px;
+			flex: none;
 			border-radius: 10px;
 		}
 		.spots span {
@@ -875,7 +888,6 @@
 			background: var(--color-surface);
 			text-align: center;
 		}
-		.spots :global(.thumb),
 		.spots b {
 			display: none;
 		}

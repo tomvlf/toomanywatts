@@ -4,6 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 test.skip(!process.env.TMW_PERFORMANCE, 'Run with npm run test:e2e:performance');
 
 const GOALS = [
+	['gran fondo', /^Gran fondo/],
+	['marathon', /^Marathon/],
 	['1,500 m', /^1,500 m swim/],
 	['3 km', /^3 km swim/],
 	['5 km', /^5 km swim/],
@@ -28,18 +30,18 @@ async function createAndMeasure(page: Page, goal: RegExp) {
 			);
 		}).observe({ type: 'longtask', buffered: true });
 		new MutationObserver(() => {
-			const rider = document.querySelector('#rider') as HTMLElement | null;
-			const transform = rider?.style.transform ?? '';
-			if (Number.isFinite(ride.started) && transform && transform !== ride.last) {
-				if (!ride.first) ride.first = transform;
-				ride.last = transform;
+			// The picture says at which place on the road it was drawn.
+			const at = document.querySelector<HTMLElement>('.pull canvas')?.dataset.at ?? '';
+			if (Number.isFinite(ride.started) && at && at !== ride.last) {
+				if (!ride.first) ride.first = at;
+				ride.last = at;
 				ride.changes += 1;
 			}
 		}).observe(document, {
 			subtree: true,
 			childList: true,
 			attributes: true,
-			attributeFilter: ['transform', 'style']
+			attributeFilter: ['data-at']
 		});
 	});
 	await page.goto('/coach');

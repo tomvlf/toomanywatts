@@ -1,0 +1,66 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<title>The swimmer and the rower in 3D</title>
+<script type="module">
+import { swimmer } from './swimmer-joints.js';
+import { rower } from './rower-joints.js';
+import { cat, cyclist, runner, tail } from './land-joints.js';
+import { athlete } from './stand-joints.js';
+import { SIDE } from './side-joints.js';
+const FIGURES = { cat, tail, swimmer, rower, cyclist, runner, ride: athlete(0), run: athlete(1), swim: athlete(2), row: athlete(3), ...SIDE };
+const SPORTS = ['ride', 'run', 'swim', 'row'];
+/** The pieces of code that make a figure, in order. */
+const code = (figure) => {
+	if (FIGURES[figure].parts) return ['common', ...FIGURES[figure].parts];
+	if (figure === 'cyclist' || figure === 'runner') return ['common', 'person', 'clothes', figure];
+	return ['common', figure === 'tail' ? 'cat' : figure];
+};
+const text = {};
+for (const figure in FIGURES)
+	text[figure] = (await Promise.all(code(figure).map(async (part) => (await fetch(`${part}.glsl`)).text())))
+		.join('\n')
+		.replace('precision highp float;', `precision highp float;\n#define OUTFIT ${FIGURES[figure].outfit ?? SPORTS.indexOf(figure)}\n${FIGURES[figure].parts ? Object.entries(FIGURES[figure].front ? { FRONT: '' } : { SIDE: '', YAW: '1.75', ...FIGURES[figure].defs }).map(([name, value]) => `#define ${name} ${value}`).join('\n') : ''}`);
+/** Draws `count` frames of one stroke under each other in `columns` columns, `k` pixels per cm. */
+window.bake = (figure, who, count, columns, k, first = 0, step = 1 / count, fine = 3) => {
+	const { box: BOX, period, at: moment } = FIGURES[figure];
+	const [w, h] = [Math.round(BOX[2] * k), Math.round(BOX[3] * k)];
+	const glass = new OffscreenCanvas(w, h);
+	const gl = glass.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true });
+	const program = gl.createProgram();
+	for (const [type, code] of [
+		[gl.VERTEX_SHADER, '#version 300 es\nvoid main(){gl_Position=vec4(vec2[3](vec2(-1,-1),vec2(3,-1),vec2(-1,3))[gl_VertexID],0,1);}'],
+		[gl.FRAGMENT_SHADER, text[figure].replace('#define FINE 3', `#define FINE ${fine}`)]
+	]) {
+		const shader = gl.createShader(type);
+		gl.shaderSource(shader, code);
+		gl.compileShader(shader);
+		if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+		gl.attachShader(program, shader);
+	}
+	gl.linkProgram(program);
+	gl.useProgram(program);
+	const at = (name) => gl.getUniformLocation(program, name);
+	const sheet = document.createElement('canvas');
+	sheet.width = w * columns;
+	sheet.height = h * Math.ceil(count / columns);
+	const page = sheet.getContext('2d');
+	const her = who === 'woman';
+	gl.uniform2f(at('res'), w, h);
+	gl.uniform4f(at('view'), ...BOX);
+	gl.uniform1f(at('her'), her ? 1 : 0);
+	gl.uniform1f(at('period'), period);
+	for (let i = 0; i < count; i++) {
+		const { turn, drops: wet, numbers, points } = moment(first + i * step, her);
+		gl.uniform1f(at('turn'), turn);
+		for (const name in numbers) gl.uniform1f(at(name), numbers[name]);
+		for (const name in points) gl.uniform3fv(at(name), points[name]);
+		gl.uniform1i(at('dropCount'), wet.length);
+		if (wet.length) gl.uniform4fv(at('drop'), wet.flat());
+		gl.drawArrays(gl.TRIANGLES, 0, 3);
+		page.drawImage(glass, (i % columns) * w, Math.floor(i / columns) * h);
+	}
+	return sheet;
+};
+window.FIGURES = FIGURES;
+window.ready = true;
+</script>

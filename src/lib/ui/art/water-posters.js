@@ -604,15 +604,6 @@ export const WATERPOSTERS = (() => {
 			);
 		}
 	};
-	/** The color of the words on each poster. */
-	const INK = {
-		swim1500: '#07353d',
-		open3: '#12344f',
-		open5: '#5a1f2c',
-		row2000: '#0d3257',
-		head: '#5a2415',
-		rowhalf: '#ffffff'
-	};
 	/** One poster for a box of w by h pixels. */
 	const draw = (name, w, h) => ART[name](form(w, h));
 
@@ -652,5 +643,5 @@ export const WATERPOSTERS = (() => {
 		(who
 			? `<g class="you"><g transform="translate(${n(w * 0.68)} ${n(h * 0.68)}) scale(${n(Math.min(1.5, (0.3 * w) / 90, (h - 76) / 92))})">${above(WHO[who], i % 2 ? -1 : 1)}</g></g>`
 			: '');
-	return { draw, INK, above, lane };
+	return { draw, lane };
 })();

@@ -56,36 +56,3 @@ export function bottleFill(point: BottleReading | null): number {
 	if (share === null) return 0;
 	return Math.min(0.96, Math.max(0.05, 0.5 + share / 95));
 }
-
-/* ---- the bottle drawing ---- */
-
-/** One painted part of the bottle, in paint order. */
-export type BottlePart = Readonly<{
-	/** The token role the component maps to a color. */
-	role: 'glass' | 'drink' | 'foam' | 'shade' | 'stripe' | 'tick' | 'cap' | 'cap-soft';
-	/** The shape, in the drawing language of the web (SVG). */
-	d: string;
-	/** Parts inside the bottle outline are clipped to it. */
-	clipped: boolean;
-	/** How solid the color is: 1 is solid, 0 is invisible. */
-	opacity?: number;
-	/** Stroked instead of filled, with this width and round caps. */
-	stroke?: number;
-}>;
-
-/**
- * The height of the water's surface in the bottle's own units, as the drink path starts it:
- * 230 when empty, 52 when full, plus the tilt of a waving surface.
- */
-export const levelOf = (fill01: number, wave: boolean) => 230 - fill01 * 178 + (wave ? 5 : 0);
-
-/* ---- the scenes behind the hero ---- */
-
-/** A painted part of the scene, in paint order; the component maps roles to tokens. */
-export type ScenePart = Readonly<{
-	/** What it is; this decides its color. */
-	role:
-		'hill' | 'far' | 'ground' | 'road' | 'marking' | 'trunk' | 'near' | 'sky' | 'track' | 'lane';
-	/** The shape, in the drawing language of the web (SVG). */
-	d: string;
-}>;

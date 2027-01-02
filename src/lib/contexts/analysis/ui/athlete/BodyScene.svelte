@@ -3,13 +3,13 @@
 	// The picture of Your body: the room with the round window, the figure on the scale, the cat
 	// and the bottle that holds the day's form, and the dotted lead lines to the three labels. Each
 	// label is a value button that opens the threshold sheet and, when the app suggests a better
-	// value, a mark button that accepts the suggestion in one tap; both stay HTML, and the room is
-	// ATHLETE.room of src/lib/ui/art, which draws the lines to their boxes. The picture is
-	// decoration; everything it says is in the labels.
+	// value, a mark button that accepts the suggestion in one tap; both stay HTML. The room is
+	// ATHLETE.room of src/lib/ui/art in two layers, and the picture of the figure stands between
+	// them. The picture is decoration; everything it says is in the labels.
 	import Drawing from '$lib/ui/art/Drawing.svelte';
-	import { ATHLETE, type AthleteLabel, type AthleteRoom } from '$lib/ui/art/athlete.js';
-	import type { FRONTS } from '$lib/ui/art/fronts.js';
-	import { waterDrawing, waterSport } from '$lib/ui/art/water-load';
+	import { ATHLETE, type AthleteLabel } from '$lib/ui/art/athlete.js';
+	import { figureUrl } from '$lib/ui/art/figure-files';
+	import RoomCat from './RoomCat.svelte';
 	import type { Body as Figure } from './body';
 	import { figureBox, placeLabels, type LabelField, type LabelSize } from './body-layout';
 	import { messages } from '../messages';
@@ -19,7 +19,6 @@
 
 	let {
 		who,
-		ride,
 		sport,
 		kg,
 		full,
@@ -31,8 +30,6 @@
 	}: {
 		/** The chosen figure. */
 		who: Figure;
-		/** Whether the figure is dressed for a ride. */
-		ride: boolean;
 		/** The sport whose room and figure this is. */
 		sport: string;
 		/** The weight in kg; null leaves the scales' needle in the middle. */
@@ -71,20 +68,6 @@
 	let h = $state(0);
 	/** The part of the page that holds the picture. */
 	let host = $state<HTMLElement>();
-	/** The water room, loaded only for a sport on the water. */
-	let waterArt = $state<typeof FRONTS | null>(null);
-	const water = $derived(waterSport(sport) ? sport : null);
-	$effect(() => {
-		let active = true;
-		waterArt = null;
-		if (water)
-			void waterDrawing(water, 'athlete').then((art) => {
-				if (active) waterArt = art;
-			});
-		return () => {
-			active = false;
-		};
-	});
 	/** Measured label sizes; the places follow them, so long values never touch. */
 	let sizes = $state<Record<LabelField, LabelSize>>({
 		hr: { width: 140, height: 60 },
@@ -129,37 +112,47 @@
 	const all = $derived(box ? placeLabels(w, h, sizes, wordsHeight) : []);
 	/** Only the labels that exist; a sport without a heart rate sensor has no heart label. */
 	const placed = $derived(all.filter((label) => labels[label.field]));
-	/** The boxes the drawing runs its dotted lines to, one per label place. */
+	/** The boxes the drawing runs its dotted lines to, one per label. */
 	const boxes = $derived.by(() => {
-		const record = {} as Record<LabelField, AthleteLabel>;
-		for (const label of all) {
+		const record: Partial<Record<LabelField, AthleteLabel>> = {};
+		for (const label of placed) {
 			const size = sizes[label.field];
 			record[label.field] = { x: label.left, y: label.top, w: size.width, h: size.height };
 		}
 		return record;
 	});
+	/** The sport as the drawings know it; a sport without a room of its own gets the one of the bike. */
+	const dressed = $derived(
+		sport === 'run' || sport === 'swim' || sport === 'row' ? sport : ('ride' as const)
+	);
 	/** The room, drawn again only when its size, figure or numbers change. */
-	const art = $derived.by(() => {
-		if (!box) return null;
-		const room: AthleteRoom = {
-			w,
-			h,
-			floor: box.y(404),
-			pane: { x: box.cx, y: box.y(190), r: box.high * 0.46 },
-			who,
-			run: !ride,
-			kg,
-			full,
-			labels: boxes
-		};
-		if (waterSport(sport)) return waterArt?.room(sport, room) ?? null;
-		return ATHLETE.room(room);
-	});
+	const room = $derived(
+		box ? ATHLETE.room({ w, h, place: box, who, sport: dressed, kg, full, labels: boxes }) : null
+	);
 </script>
 
 <div class="scene" bind:clientWidth={w} bind:clientHeight={h} bind:this={host}>
-	{#if art}
-		<Drawing {art} box={[0, 0, w, h]} class="fill" />
+	{#if room}
+		<Drawing art={room.back} box={[0, 0, w, h]} class="fill" />
+		<img
+			class="you"
+			src={figureUrl(`stands-${dressed}-${who}`)}
+			style:left="{room.you[0]}px"
+			style:top="{room.you[1]}px"
+			style:width="{room.you[2]}px"
+			style:height="{room.you[3]}px"
+			alt=""
+		/>
+		<Drawing art={room.front} box={[0, 0, w, h]} class="fill" />
+		<div
+			class="cat"
+			style:left="{room.cat[0]}px"
+			style:top="{room.cat[1]}px"
+			style:width="{room.cat[2]}px"
+			style:height="{room.cat[3]}px"
+		>
+			<RoomCat width={room.cat[2]} height={room.cat[3]} />
+		</div>
 		<section aria-label={m.training_thresholds}>
 			{#each placed as label (label.field)}
 				{const text = $derived(labels[label.field]!)}
@@ -202,6 +195,11 @@
 		inset: 0;
 		width: 100%;
 		height: 100%;
+	}
+	.you,
+	.cat {
+		position: absolute;
+		pointer-events: none;
 	}
 	.part {
 		position: absolute;

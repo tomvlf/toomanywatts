@@ -3,10 +3,8 @@
 	// The other you: any day of the past year on the orange hill of all-sports fitness, with the
 	// month names under it and three days at one tap. Gaps in the data are gaps in the hill. The
 	// slider keeps its name, keys and rules. Ported from docs/prototypes/time-machine/tm.js.
-	import type { SportId } from '$lib/shared-kernel/sports';
 	import type { QuickDays, TimeMachine } from '../../application/queries/time-machine';
 	import { fitnessOn } from '../../application/queries/time-machine';
-	import Badge from './Badge.svelte';
 	import { area } from './road';
 	import { keyStep, stepAt } from './slider';
 	import { dateText, monthNames } from './words';
@@ -20,7 +18,6 @@
 		day,
 		quick,
 		canPick,
-		sport,
 		onDrag,
 		onQuick,
 		onRelease
@@ -33,8 +30,6 @@
 		quick: QuickDays;
 		/** Whether the sport is known on a day a button goes to. */
 		canPick: (day: number) => boolean;
-		/** The chosen sport. */
-		sport: SportId;
 		/** Called while the finger slides to a day. */
 		onDrag: (day: number) => void;
 		/** Called when a button is tapped. */
@@ -59,13 +54,15 @@
 	const top = $derived(Math.max(1, ...values.map((value) => value ?? 0)) * 1.1);
 	/** The shape of the hill. */
 	const land = $derived(w > 0 ? area(values, w, h, top) : '');
+	/** The line along its top. */
+	const ridge = $derived(w > 0 ? area(values, w, h, top, true) : '');
 	/** How high the hill is on a day. */
 	const height = (at: number) => {
 		const fitness = fitnessOn(data, at);
 		return fitness === null ? h : h - (fitness / top) * h;
 	};
 	/** Where the chosen day is, from the left. */
-	const x = $derived(Math.min(w - 13, Math.max(13, ((day - data.from) / span) * w)));
+	const x = $derived(Math.min(w - 9, Math.max(9, ((day - data.from) / span) * w)));
 	/** The buttons with their days. */
 	const buttons = $derived([
 		{ name: m.year_ago, at: quick.yearAgo },
@@ -122,9 +119,16 @@
 	>
 		{#if w > 0}
 			<svg viewBox="0 0 {w} {h}" aria-hidden="true">
-				<path class="land" d={land} />
-				<Badge who="now" {sport} x={w - 12} y={height(data.today)} r={9} />
-				<Badge who="then" {sport} {x} y={height(day)} r={13} />
+				<defs>
+					<linearGradient id="time-hill" x1="0" y1="0" x2="0" y2="1">
+						<stop class="high" offset="0" />
+						<stop class="foot" offset="1" />
+					</linearGradient>
+				</defs>
+				<path d={land} fill="url(#time-hill)" />
+				<path class="ridge" d={ridge} />
+				<circle class="now" cx={w - 9} cy={height(data.today)} r="7" />
+				<circle class="then" cx={x} cy={height(day)} r="8" />
 			</svg>
 		{/if}
 	</div>
@@ -165,8 +169,27 @@
 		height: 100%;
 		overflow: visible;
 	}
-	.land {
-		fill: var(--time-near);
+	.ridge {
+		fill: none;
+		stroke: var(--time-line);
+		stroke-width: 2.6;
+		stroke-linejoin: round;
+	}
+	.high {
+		stop-color: var(--time-high);
+	}
+	.foot {
+		stop-color: var(--time-foot);
+	}
+	circle {
+		fill: var(--color-text);
+		stroke: var(--color-surface);
+		stroke-width: 2.5;
+	}
+	.now {
+		fill: var(--color-surface);
+		stroke: var(--color-text);
+		stroke-width: 3;
 	}
 	.months {
 		display: grid;

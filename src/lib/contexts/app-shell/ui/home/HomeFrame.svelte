@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!--
 @component
-The frame of Home: one picture that fills the page, and a card over its foot. On a wide page the card is a
-panel beside the picture. The picture is told where the card starts, so nothing is hidden behind it.
+The frame of Home: one picture that fills the page, and a card over its foot. On a wide page the card
+floats in the corner. The picture is told where the card starts, so nothing is hidden behind it.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -11,8 +11,13 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 		picture,
 		panel
 	}: {
-		/** The picture; it gets the card top, wide state, and a reporter for its words' height. */
-		picture: Snippet<[foot: number, wide: boolean, reportWords: (height: number) => void]>;
+		/**
+		 * The picture; it gets the top of the card, whether the card stands beside it, the width that
+		 * leaves free, and a reporter for the height of its words.
+		 */
+		picture: Snippet<
+			[foot: number, wide: boolean, free: number, reportWords: (height: number) => void]
+		>;
 		/** The week, the buttons and the rows. */
 		panel: Snippet;
 	} = $props();
@@ -25,7 +30,9 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 	let h = $state(0);
 	/** The height of the card, in pixels. */
 	let high = $state(0);
-	/** The room under the card, in pixels. */
+	/** The width of the card, in pixels. */
+	let across = $state(0);
+	/** The room under the card, in pixels; beside it is the same. */
 	let under = $state(0);
 	/** The height of the title and words that the phone card must not cover. */
 	let words = $state(0);
@@ -49,8 +56,15 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 
 <div class="home" bind:clientWidth={w}>
 	<div class="room" bind:clientHeight={h} style:--words-height={words ? `${words}px` : undefined}>
-		{#if h && high}{@render picture(h - high - under, wide, reportWords)}{/if}
-		<section class="card" bind:this={card} bind:offsetHeight={high}>{@render panel()}</section>
+		{#if h && high}{@render picture(
+				h - high - under,
+				wide,
+				wide ? w - across - under : w,
+				reportWords
+			)}{/if}
+		<section class="card" bind:this={card} bind:offsetHeight={high} bind:offsetWidth={across}>
+			{@render panel()}
+		</section>
 	</div>
 </div>
 
@@ -122,15 +136,14 @@ panel beside the picture. The picture is told where the card starts, so nothing 
 			max-height: calc(70% - 0.5rem);
 		}
 	}
+	/* On a wide page it floats in the corner, and the land goes on behind it. */
 	@container home (min-width: 43.25rem) {
 		.card {
-			inset: 0 0 0 auto;
+			inset: auto 1.25rem 1.25rem auto;
 			width: 25rem;
-			align-content: safe center;
-			gap: 1.75rem;
-			padding: 2rem;
-			border-radius: 0;
-			box-shadow: none;
+			max-height: calc(100% - 2.5rem);
+			gap: 1.1rem;
+			padding: 1.35rem;
 			overflow-y: auto;
 		}
 	}

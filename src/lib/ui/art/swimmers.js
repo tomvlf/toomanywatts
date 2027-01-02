@@ -310,49 +310,6 @@ export const W = (() => {
 		const kick = ([x, y], far) => swimLeg(hip, add(hip, [x, y]), 158 - y * 0.5, c, far);
 		return `<g>${reach(j.far, true)}${kick(j.kick[1], true)}${F.neckOf(neck, skull, c)}${swimBody(hip, neck, c)}${kick(j.kick[0], false)}${swimHead(skull, j.look, c)}${reach(j.near, false)}</g>`;
 	};
-	/** Done: upright in the water, the goggles still on and both arms up. */
-	const swimDone = (who = 'man') => {
-		const c = WHO[who];
-		const [hip, neck] = [
-			[30, 36],
-			[35, -13]
-		];
-		const shoulder = [33.5, -8];
-		const skull = [39.5, -32];
-		/** An arm in the air, with an open hand. */
-		const up = (to, way, hand, far) =>
-			F.hand(add(shoulder, to), hand, c, far, { open: true }) +
-			F.arm(shoulder, add(shoulder, to), c, far, {
-				way,
-				one: 30,
-				two: 27,
-				bare: true,
-				watch: !far
-			});
-		return `<g>${up([-25, -49], 1, -114, true)}${swimLeg(hip, [14, 118], 60, c, true)}${F.neckOf(neck, skull, c)}${swimHead(skull, -10, c)}${swimBody(hip, neck, c)}${swimLeg(hip, [42, 120], 48, c, false)}${up([41, -36], -1, -42, false)}</g>`;
-	};
-
-	/** Waiting: upright in the water, the arms make small circles to stay up. */
-	const swimWait = (who = 'man') => {
-		const c = WHO[who];
-		const [hip, neck] = [
-			[32, 37],
-			[35, -12]
-		];
-		const shoulder = [33.5, -7];
-		const skull = [38.5, -31];
-		/** An arm to the side, just under the water, with a flat hand. */
-		const out = (to, way, hand, far) =>
-			paddle(add(shoulder, to), hand, c, far) +
-			F.arm(shoulder, add(shoulder, to), c, far, {
-				way,
-				one: 30,
-				two: 27,
-				bare: true,
-				watch: !far
-			});
-		return `<g>${out([-42, 24], 1, 168, true)}${swimLeg(hip, [10, 112], 62, c, true)}${F.neckOf(neck, skull, c)}${swimHead(skull, 2, c)}${swimBody(hip, neck, c)}${swimLeg(hip, [50, 114], 40, c, false)}${out([45, 20], -1, 14, false)}</g>`;
-	};
 
 	/* ---- the rower ---- */
 	/** How far something beside the boat moves down the picture, per centimetre. */
@@ -532,8 +489,6 @@ export const W = (() => {
 		line('M95 6.600L112 -19', c.carbonLight, 0.9);
 	/** Looks the other way. */
 	const turned = (art) => `<g transform="matrix(-1 0 0 1 100 0)">${art}</g>`;
-	/** From the drawing that looks right to the picture that looks left. */
-	const across = ([x, y]) => [100 - x, y];
 	/** Draw a rower and boat in a stroke pose, optionally without oars or person. */
 	const rower = (pose = 'drive', who = 'man', { long = 620, oars = true, empty = false } = {}) => {
 		const c = WHO[who];
@@ -598,30 +553,9 @@ export const W = (() => {
 		const handle = line(`M${n(hx - 0.5)} ${n(hy - 4)}L${n(hx + 0.5)} ${n(hy + 4)}`, c.ink, 3);
 		return turned(back + p.farLeg + p.far + front + seat + p.body + handle + p.near);
 	};
-	/** Where the blades and the head are in the picture, for splashes and for the balloon. */
-	const rowSpots = (pose) => {
-		const j = rowJoints(pose);
-		const c = WHO.man;
-		return {
-			near: across(oar(j.hand, c, false, j.wet).end),
-			far: across(oar(add(j.hand, [1, -3.4]), c, true, j.wet).end),
-			skull: across(j.skull),
-			wet: j.wet
-		};
-	};
 	return {
 		swimmer,
-		swimDone,
-		swimWait,
 		rower,
-		machine,
-		rowSpots,
-		STROKES,
-		STROKE,
-		swimHead,
-		swimBody,
-		swimLeg,
-		SEA,
-		turned
+		machine
 	};
 })();

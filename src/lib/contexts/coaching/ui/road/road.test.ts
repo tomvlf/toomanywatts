@@ -29,8 +29,7 @@ function mine(size: RoadSize, season: RoadSeason, at: number) {
 			s.here,
 			s.opacity
 		]),
-		end: f.end && [one(f.end.x), one(f.end.y)],
-		rider: [one(f.rider.x), f.rider.y, one(f.rider.turn)]
+		end: f.end && [one(f.end.x), one(f.end.y)]
 	};
 }
 
@@ -38,7 +37,7 @@ function mine(size: RoadSize, season: RoadSeason, at: number) {
 function pack(frame: Record<string, unknown>) {
 	return {
 		...Object.fromEntries(
-			['stops', 'end', 'rider'].map((key) => [
+			['stops', 'end'].map((key) => [
 				key,
 				JSON.parse(JSON.stringify(frame[key], (_, v) => (typeof v === 'number' ? round(v) : v)))
 			])

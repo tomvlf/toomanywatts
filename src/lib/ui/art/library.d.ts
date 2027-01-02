@@ -1,34 +1,57 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { Effort } from '$lib/shared-kernel/effort';
+import type { Brush } from './paint.js';
+import type { SlideScene } from './scene.js';
+import type { PlaceName, SceneView } from './scene-view.js';
+import type { SidePose } from './sides.js';
 
-/** The landscape of one effort. */
-export type LibraryLand = Readonly<{
-	/** The width in pixels. */
-	w: number;
-	/** The height in pixels. */
-	h: number;
-	/** The height of the road at x, from the top. */
-	y: (x: number) => number;
-	/** Where the dark ground under the buttons starts. */
-	foot: number;
-	/** The color of that ground. */
+/** How hard, as the page asks it. */
+export type LibraryEffort = 'easy' | 'medium' | 'hard' | 'all-out';
+/** The measured land: where you can be, its colors, and what the worker has to paint. */
+export type LibraryStage = Readonly<{
+	figure: SidePose;
+	water: boolean;
+	/** The room at both ends of the road, in pixels. */
+	edge: number;
+	view: SceneView;
+	ink: string;
+	sky: string;
 	floor: string;
-	/** The size of things: 1 on a phone, 1.46 when w is over 420, 0.42 on a button. */
-	s: number;
-	/** Whether it is the small picture on a button. */
-	small?: boolean;
+	scene: SlideScene;
 }>;
 
 /** The Library's drawings. */
 export const LIBRARY: Readonly<{
-	/** The land of one effort, with its road. */
-	scene: (effort: Effort, land: LibraryLand) => string;
-	/** The rider for one effort; place it with the transform of `stand`. */
-	rider: (effort: Effort, who?: 'man' | 'woman') => string;
-	/** Where the rider stands when the handle is at x. */
-	stand: (
-		effort: Effort,
-		land: Pick<LibraryLand, 'w' | 'y' | 's'>,
-		x: number
-	) => Readonly<{ x: number; y?: number; move: string }>;
+	/** The land of a sport and an effort, and the color of the ground under it. */
+	place: (sport: string, effort: LibraryEffort) => PlaceName;
+	floorOf: (place: PlaceName) => string;
+	stage: (
+		sport: string,
+		effort: LibraryEffort,
+		size: Readonly<{
+			/** The width, and the height above the bars. */
+			w: number;
+			h: number;
+			/** Where the words above the land end. */
+			words: number;
+			/** Canvas pixels for one pixel of the page. */
+			q: number;
+			/** Where the stones stand, as shares of the road. */
+			stones: readonly number[];
+		}>
+	) => LibraryStage;
+	/** How far from the left a share of the road is. */
+	xOf: (stage: LibraryStage, share: number) => number;
+	paint: (
+		ctx: Brush,
+		now: LibraryStage,
+		more: Readonly<{
+			layers: readonly ImageBitmap[];
+			/** You standing still, or with a `phase` the sheet of you in motion. */
+			picture: ImageBitmap | null;
+			/** What stands on the stones. */
+			labels: readonly string[];
+			x: number;
+			phase?: number | null;
+		}>
+	) => void;
 }>;

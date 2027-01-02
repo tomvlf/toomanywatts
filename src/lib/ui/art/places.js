@@ -566,38 +566,6 @@ export const P = (() => {
 				.join('')
 		);
 	};
-	/** Paper in the air, always in the same place. */
-	const confetti = (v, colors) => {
-		const roll = dice(7);
-		return range(64, () => {
-			const [x, y] = [
-				v.x0 + roll() * (v.x1 - v.x0),
-				v.clear + 6 + roll() * (v.foot - v.clear - 24)
-			];
-			return `<rect x="${n(x)}" y="${n(y)}" width="${n(2.4 + roll() * 2.4)}" height="${n(1.8 + roll() * 3.4)}" rx=".6" transform="rotate(${Math.round(roll() * 180)} ${n(x)} ${n(y)})" fill="${colors[Math.floor(roll() * colors.length)]}"/>`;
-		}).join('');
-	};
-	/** A flag planted on every hard part that was held, or at the end of a steady day. */
-	const flags = (s) => {
-		const tops = s.tops.length
-			? s.tops
-			: [s.parts.reduce((a, b) => (b.min > a.min ? b : a))].map((p) => ({
-					x: p.b - (p.b - p.a) * 0.3
-				}));
-		return tops
-			.map(({ x }) => {
-				const y = s.y(x);
-				return (
-					line(`M${n(x)} ${n(y + 1)}V${n(y - 21)}`, '#fff', 1.6) +
-					fill(
-						`M${n(x)} ${n(y - 21)}C${n(x + 5)} ${n(y - 24)} ${n(x + 9)} ${n(y - 18)} ${n(x + 15)} ${n(y - 20.5)}V${n(y - 10.5)}C${n(x + 9)} ${n(y - 8)} ${n(x + 5)} ${n(y - 14)} ${n(x)} ${n(y - 11)}z`,
-						'#e5402f'
-					) +
-					line(`M${n(x + 4)} ${n(y - 16)}l2.400 2.600l4.600 -5`, '#fff', 1.5)
-				);
-			})
-			.join('');
-	};
 	/** A closed road: the coach holds this day back. */
 	const barrier = () =>
 		line('M-17 2L-13 -40M-9 2L-13 -40M9 2L13 -40M17 2L13 -40', '#5a6b70', 2.2) +
@@ -1526,32 +1494,6 @@ export const P = (() => {
 	const lights = (list, size) =>
 		fill(list.map(([x, y]) => circle(x, y, size * 1.9)).join(''), '#ffd76a', 'opacity=".22"') +
 		fill(list.map(([x, y]) => box(x - size / 2, y - size / 2, size, size)).join(''), '#ffe08a');
-	/** Night over any place: a dark veil, stars beside the words and above the hills, a moon and lit windows. */
-	const night = (v, place) => {
-		const roll = dice(29);
-		const wide = v.x1 - v.x0;
-		const [mx, my] = [v.x0 + wide * 0.83, v.y0 + 15];
-		const stars = range(150, () => [
-			v.x0 + roll() * wide,
-			v.y0 + 4 + roll() * (v.foot - v.y0),
-			0.35 + roll() ** 4
-		])
-			.filter(([x, y]) => y > v.clear + 5 || x > v.x0 + wide * 0.68)
-			.filter(
-				([x, y]) =>
-					y < (place.stage?.y(x) ?? v.foot) - 8 && Math.hypot(x - mx - 1, y - my - 15) > 24
-			)
-			// Nor in the words on a hill.
-			.filter(([x, y]) => !place.stage?.tops.some((t) => Math.abs(x - t.x) < 22 && y > t.y - 27));
-		return (
-			`<rect x="${n(v.x0 - 60)}" y="${n(v.y0 - 4)}" width="${n(wide + 120)}" height="${n(v.y1 - v.y0 + 8)}" fill="#0f1a4c" opacity=".6"/>` +
-			fill(stars.map(([x, y, r]) => circle(x, y, r)).join(''), '#fff') +
-			dot([mx + 1, my + 15], 40, '#fff3cf', 'opacity=".07"') +
-			dot([mx + 1, my + 15], 27, '#fff3cf', 'opacity=".1"') +
-			fill(`M${n(mx)} ${n(my)}a15 15 0 1 0 15 20a17.500 17.500 0 0 1 -15 -20z`, '#fff3cf') +
-			(place.lit ?? '')
-		);
-	};
 	/** The beam of the front light and the glow of the rear one. */
 	const beams = () => {
 		const [glow, beam] = [id('glow'), id('beam')];
@@ -1592,25 +1534,16 @@ export const P = (() => {
 		duck,
 		mas,
 		rabbit,
-		birch,
-		heather,
 		poppies,
 		reeds,
-		gable,
-		shed,
 		lights,
-		night,
 		beams,
 		hotAir,
 		crowd,
 		bunting,
-		confetti,
-		flags,
 		barrier,
-		stage,
 		crest,
 		road,
-		marks,
 		on,
 		band,
 		cloud,

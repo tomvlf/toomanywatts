@@ -1,20 +1,20 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
 	// Power, or Pace for a run: what the athlete holds for a chosen time, today and on the other
-	// day. Two lines, time across and output up, over the land TIME.power draws from their points.
-	// Sliding sideways chooses the time; both values stand on their own line, and the gap between
-	// them is the page's big number. The axis, the dots and the time marks stay the page's own.
-	import Drawing from '$lib/ui/art/Drawing.svelte';
+	// day. Today's line is a hill, time across and output up, and you stand on it; what you gained
+	// lies as a strip on top. Sliding sideways chooses the time. Both values stand beside their own
+	// dot, and the gap between them is the page's big number.
+	import type { Person } from '$lib/ui/art/figure-files';
 	import { observeHeight } from '$lib/ui/height';
-	import { TIME, type TimeBox } from '$lib/ui/art/time.js';
-	import type { WATERTIME } from '$lib/ui/art/water-time.js';
-	import { waterDrawing, waterSport } from '$lib/ui/art/water-load';
+	import { TIME } from '$lib/ui/art/time.js';
 	import type { SportId } from '$lib/shared-kernel/sports';
 	import { n } from '$lib/ui/poster/shapes';
 	import { formatSpan } from '$lib/shared-kernel/units';
 	import { outputAt, type Side } from '../../application/queries/time-machine';
-	import { labelAt, linePoints, powerScale, stopNear, type Unit } from './power';
+	import { labelsAt, lineHeights, powerScale, stopNear, type Unit } from './power';
+	import { sharpness, type Draw, type Shelf } from './shelf';
 	import { keyStep } from './slider';
+	import TimeCanvas from './TimeCanvas.svelte';
 	import { outputText } from './words';
 	import { messages } from '../messages';
 
@@ -31,6 +31,8 @@
 		stops,
 		stop,
 		other,
+		who,
+		shelf,
 		onStop,
 		onRelease
 	}: {
@@ -52,13 +54,17 @@
 		stop: number;
 		/** The other day in words: "A year ago" or "4 February". */
 		other: string;
+		/** Man or woman, as chosen on the Athlete page. */
+		who: Person;
+		/** The landscapes and pictures of the page. */
+		shelf: Shelf;
 		/** Called when another duration is chosen. */
 		onStop: (stop: number) => void;
 		/** The pointer was released: the page may announce the words now. */
 		onRelease: () => void;
 	} = $props();
 
-	/** The picture's box; the drawing covers it from under the words down. */
+	/** The picture's box below the words; the land also lies behind them. */
 	let root = $state<HTMLElement>();
 	/** The width, in pixels. */
 	let w = $state(0);
@@ -68,17 +74,30 @@
 		if (!root) return;
 		return observeHeight(root, (height) => (h = height));
 	});
-	/** How much larger everything is on a wide screen. */
-	const u = $derived(w > 700 ? 1.7 : 1);
-	/** The same for text and dots, which grow less. */
-	const small = $derived(Math.min(u, 1.3));
-	/** The height of the whole picture, in pixels. */
-	const artH = $derived(low + h);
-	/** Both curves; the other day's is null when the sport was not known yet. */
-	const curves = $derived([now.curve, then.curve]);
+	/** The size of the whole picture; null until it is known. */
+	const box = $derived(
+		w && h && low ? { sport, w, h: Math.round(low + h), low: Math.round(low) } : null
+	);
+	/** The room for the hill and for the row with the times. */
+	const room = $derived(box && TIME.room(box));
 	/** Where time and output go in the picture; null when today has no curve. */
-	const scale = $derived(
-		w > 0 && h > 0 && now.curve ? powerScale(curves, unit, w, artH, low, u) : null
+	const scale = $derived(room && now.curve ? powerScale(now.curve, unit, w, room) : null);
+	/** The measured picture with today's hill; without a curve the land is flat and nobody is on it. */
+	const stage = $derived(
+		box && room
+			? TIME.power({
+					...box,
+					q: sharpness(),
+					heights:
+						scale && now.curve
+							? lineHeights(now.curve, scale, w, TIME.STEP)
+							: Array<number>(Math.ceil(w / TIME.STEP) + 2).fill(room.bottom)
+				})
+			: null
+	);
+	/** The heights of the other day's line; null when the sport was not known yet. */
+	const before = $derived(
+		scale && then.curve ? lineHeights(then.curve, scale, w, TIME.STEP) : null
 	);
 	/** The chosen duration, in seconds. */
 	const seconds = $derived(stops[stop]!);
@@ -88,32 +107,51 @@
 	const nowOutput = $derived(outputAt(now, seconds)?.output ?? null);
 	/** The other day's output for that time. */
 	const thenOutput = $derived(outputAt(then, seconds)?.output ?? null);
-	/** The radius of the dots on the lines. */
-	const dot = $derived(7 * small);
+	/** Paints the hill with you on it. */
+	const draw = $derived.by((): Draw => {
+		const [land, old, at, known] = [stage, before, x, !!scale];
+		return (ctx, { layers, still }) =>
+			land &&
+			TIME.paintPower(ctx, land, {
+				layers,
+				picture: known ? still(TIME.onHill(land, at).figure) : null,
+				then: old,
+				x: at
+			});
+	});
 
-	/** The width of each label, measured on the page. */
+	/** How much larger the dots and the times are on a wide screen. */
+	const small = $derived(w > 700 ? 1.2 : 1);
+	/** The size of each label, measured on the page. */
 	let widths = $state({ now: 0, then: 0, time: 0 });
-	/** The height of a label. */
-	const labelH = $derived(32 * small);
-	/** Both labels: the higher value over the lines, the lower one under them. */
-	const labels = $derived.by(() => {
-		if (!scale) return [];
-		const nowOver = nowOutput === null || thenOutput === null || nowOutput >= thenOutput;
+	/** The height of the labels, measured on the page. */
+	let labelH = $state(0);
+	/** The dots on both lines; the other day's is drawn first. */
+	const dots = $derived.by(() => {
+		if (!stage) return [];
 		return [
-			{ who: 'then' as const, name: other, output: thenOutput, over: !nowOver },
-			{ who: 'now' as const, name: m.today, output: nowOutput, over: nowOver }
-		].flatMap(({ who, name, output, over }) => {
-			if (output === null) return [];
-			const at = labelAt(
-				over ? 'over' : 'under',
-				x,
-				{ width: widths[who], height: labelH },
-				{ width: w, dot },
-				curves,
-				scale
-			);
-			return [{ who, name, text: outputText(output, unit, paceMetres), y: scale.y(output), ...at }];
-		});
+			{ who: 'then' as const, line: before, output: thenOutput },
+			{ who: 'now' as const, line: stage.scene.now, output: nowOutput }
+		].flatMap(({ who, line, output }) =>
+			line && output !== null ? [{ who, y: TIME.line(line)(x), output }] : []
+		);
+	});
+	/** Both labels: today's above you, the other one under the dots. */
+	const labels = $derived.by(() => {
+		if (!stage || !room) return [];
+		const places = labelsAt(
+			TIME.onHill(stage, x),
+			Math.max(...dots.map(({ y }) => y)),
+			{ width: w, low, foot: room.foot - 16 * small },
+			{ width: widths.now, height: labelH },
+			{ width: widths.then, height: labelH }
+		);
+		return dots.map(({ who, output }) => ({
+			who,
+			name: who === 'now' ? m.today : other,
+			text: outputText(output, unit, paceMetres),
+			...places[who]
+		}));
 	});
 	/** The left edge of the chosen time on the axis, which stays inside the picture. */
 	const timeLeft = $derived(Math.max(6, Math.min(w - 6 - widths.time, x - widths.time / 2)));
@@ -128,63 +166,6 @@
 					)
 			: []
 	);
-
-	/** The words on the picture, as boxes the drawing's clouds stay away from. */
-	let words = $state.raw<readonly TimeBox[]>([]);
-	$effect(() => {
-		// Re-measure when the pins move or grow, and when the picture changes size.
-		void labels;
-		void timeLeft;
-		void widths;
-		void w;
-		void h;
-		void low;
-		if (!root || !w || !h) return;
-		const base = root.getBoundingClientRect();
-		words = [
-			// The page's own words stand on the sky above the picture.
-			{ x: 0, y: 0, w, h: low },
-			...[...root.querySelectorAll('.pin')].map((el) => {
-				const box = el.getBoundingClientRect();
-				return {
-					x: box.left - base.left,
-					y: box.top - base.top + low,
-					w: box.width,
-					h: box.height
-				};
-			})
-		];
-	});
-
-	/** The water drawing, loaded only for a sport on the water. */
-	let waterArt = $state<typeof WATERTIME | null>(null);
-	const water = $derived(waterSport(sport) ? sport : null);
-	$effect(() => {
-		let active = true;
-		waterArt = null;
-		if (water)
-			void waterDrawing(water, 'time').then((art) => {
-				if (active) waterArt = art;
-			});
-		return () => {
-			active = false;
-		};
-	});
-	/** The land under the lines; null until the scale and the words are known. */
-	const art = $derived.by(() => {
-		if (!scale || !now.curve) return null;
-		const room = {
-			w,
-			h: artH,
-			now: linePoints(now.curve, scale),
-			then: then.curve ? linePoints(then.curve, scale) : [],
-			foot: scale.foot,
-			words,
-			run: unit === 'pace'
-		};
-		if (waterSport(sport)) return waterArt?.power(sport, room) ?? null;
-		return TIME.power(room);
-	});
 
 	/** The picture in one sentence, for people who hear the page. */
 	const spoken = $derived(
@@ -225,39 +206,34 @@
 </script>
 
 <div class="power" bind:this={root} bind:clientWidth={w}>
-	{#if scale && now.curve}
-		{#if art}
-			<Drawing {art} box={[0, 0, w, artH]} class="land" />
-		{/if}
-		<svg class="scene" viewBox="0 0 {w} {artH}" aria-hidden="true">
-			<!-- The chosen time's axis, the dots on the lines and the marks stay the page's own. -->
-			<path
-				d="M{n(x)} {n(Math.min(...labels.map(({ y }) => y), scale.foot))}V{n(scale.foot)}"
-				stroke="var(--time-ink)"
-				stroke-width="2"
-			/>
-			{#each labels as { who, y } (who)}
-				<circle
-					cx={n(x)}
-					cy={n(y)}
-					r={dot}
-					fill="var(--{who === 'now' ? 'poster-paper' : 'time-ink'})"
-					stroke="var(--{who === 'now' ? 'time-ink' : 'poster-paper'})"
-					stroke-width={2.5 * small}
+	{#if stage}
+		<TimeCanvas
+			scene={stage.scene}
+			poses={[TIME.onHill(stage, x).figure]}
+			{who}
+			{shelf}
+			height={low + h}
+			{draw}
+		/>
+	{/if}
+	{#if stage && scale && room}
+		<svg
+			class="scene"
+			viewBox="0 0 {w} {stage.scene.h}"
+			style:height="{low + h}px"
+			aria-hidden="true"
+		>
+			{#if dots.length}
+				<path
+					class="down"
+					d="M{n(x)} {n(Math.max(...dots.map(({ y }) => y)) + 4)}V{n(room.foot - 14 * small)}"
 				/>
+			{/if}
+			{#each dots as { who, y } (who)}
+				<circle class="dot {who}" cx={n(x)} cy={n(y)} r={5.4 * small} />
 			{/each}
 			{#each marks as { mark, at } (mark)}
-				<text
-					x={n(at)}
-					y={n((scale.foot + artH) / 2)}
-					fill="var(--time-road)"
-					text-anchor="middle"
-					dominant-baseline="central"
-					font-size={n(14 * small)}
-					font-weight="600"
-				>
-					{formatSpan(mark)}
-				</text>
+				<text x={n(at)} y={n(room.foot)} font-size={n(14 * small)}>{formatSpan(mark)}</text>
 			{/each}
 		</svg>
 		<div
@@ -279,11 +255,10 @@
 			<span
 				class="pin {who}"
 				aria-hidden="true"
-				bind:clientWidth={widths[who]}
+				bind:offsetWidth={widths[who]}
+				bind:offsetHeight={labelH}
 				style:left="{n(left)}px"
 				style:top="{n(top)}px"
-				style:line-height="{labelH}px"
-				style:font-size="{small}rem"
 			>
 				{name} <b>{text}</b>
 			</span>
@@ -291,11 +266,9 @@
 		<span
 			class="pin time"
 			aria-hidden="true"
-			bind:clientWidth={widths.time}
+			bind:offsetWidth={widths.time}
 			style:left="{n(timeLeft)}px"
-			style:top="{n((scale.foot + artH) / 2 - 14 * small)}px"
-			style:line-height="{28 * small}px"
-			style:font-size="{small}rem"
+			style:top="{n(room.foot)}px"
 		>
 			<b>‹ {formatSpan(seconds)} ›</b>
 		</span>
@@ -308,13 +281,30 @@
 		flex: 1;
 		min-height: 260px;
 	}
-	.power > :global(.land),
 	.scene {
 		position: absolute;
-		inset: 0;
+		inset: 0 0 auto;
 		width: 100%;
-		height: auto;
-		bottom: auto;
+	}
+	.scene text {
+		fill: var(--poster-paper);
+		font-weight: 600;
+		text-anchor: middle;
+		dominant-baseline: central;
+	}
+	.down {
+		stroke: var(--poster-paper);
+		stroke-width: 1.6;
+		stroke-dasharray: 3 5;
+	}
+	.dot {
+		fill: var(--poster-paper);
+		stroke: var(--time-dusk);
+		stroke-width: 2.4;
+	}
+	.dot.then {
+		fill: var(--time-dusk);
+		stroke: var(--poster-paper);
 	}
 	.grip {
 		position: absolute;
@@ -326,25 +316,11 @@
 		user-select: none;
 	}
 	.grip:focus-visible {
-		outline: 3px solid var(--time-ink);
+		outline: 3px solid var(--poster-paper);
 		outline-offset: -4px;
 	}
-	.pin {
-		position: absolute;
-		padding: 0 0.75em;
-		border-radius: 99px;
-		background: var(--poster-paper);
-		color: var(--time-ink);
-		font-weight: 500;
-		white-space: nowrap;
-		pointer-events: none;
-	}
-	.pin b {
-		font-weight: 750;
-	}
-	.pin.then {
-		background: var(--time-ink);
-		color: var(--poster-paper);
+	.pin.time {
+		translate: 0 -50%;
 	}
 	@container time (max-height: 44rem) and (max-width: 999px) {
 		.power {

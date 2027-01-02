@@ -12,6 +12,7 @@ Back does.
 	import { page } from '$app/state';
 	import {
 		bus,
+		keepChosenFigures,
 		selectedSport,
 		phoneCopyWaits,
 		startIntervalsSync,
@@ -108,6 +109,7 @@ Back does.
 					refusal = false;
 				}
 			});
+		keepChosenFigures();
 		// Chromium grants or refuses silently; Settings shows the outcome and a retry.
 		void ensurePersistentStorage();
 		return () => {

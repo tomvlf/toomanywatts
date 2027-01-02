@@ -1,17 +1,16 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
-	// Bottles: the other day's bottle left, today's right, on the land TIME.bottles draws — a road
-	// through the woods for a ride, a track for a run. Taller is fitter against the fittest day of
-	// the shown year, fuller is fresher. Fitness and form count every sport, so the sport only
-	// changes the scene. The name pins stay the page's own.
-	import Drawing from '$lib/ui/art/Drawing.svelte';
+	// Bottles: the other day's bottle left, today's right, on a wall in the land of the sport. Taller is
+	// fitter against the fittest day of the shown year, fuller is fresher. Fitness and form count every
+	// sport, so the sport only changes the land.
+	import type { Person } from '$lib/ui/art/figure-files';
 	import { observeHeight } from '$lib/ui/height';
 	import { TIME } from '$lib/ui/art/time.js';
-	import type { WATERTIME } from '$lib/ui/art/water-time.js';
-	import { waterDrawing, waterSport } from '$lib/ui/art/water-load';
 	import type { SportId } from '$lib/shared-kernel/sports';
-	import { bottleFill, levelOf } from '../athlete/bottle';
+	import { bottleFill } from '../athlete/bottle';
 	import type { DayLoad } from './answer';
+	import { sharpness, type Draw, type Shelf } from './shelf';
+	import TimeCanvas from './TimeCanvas.svelte';
 	import { messages } from '../messages';
 
 	/** The page's words. */
@@ -23,7 +22,9 @@
 		now,
 		then,
 		other,
-		most
+		most,
+		who,
+		shelf
 	}: {
 		/** The height under the words on the picture. */
 		low: number;
@@ -37,6 +38,10 @@
 		other: string;
 		/** The fittest day of the shown year, the scale the heights read against. */
 		most: number;
+		/** Man or woman, as chosen on the Athlete page. */
+		who: Person;
+		/** The landscapes and pictures of the page. */
+		shelf: Shelf;
 	} = $props();
 
 	/** The picture's box. */
@@ -49,78 +54,39 @@
 		if (!root) return;
 		return observeHeight(root, (height) => (h = height));
 	});
-	/** How much larger everything is on a wide screen. */
-	const u = $derived(w > 700 ? 1.7 : 1);
-	/** The height of the whole picture, in pixels. */
-	const artH = $derived(low + h);
-	/** The floor the bottles stand on, and the height of the fittest day's bottle. */
-	const foot = $derived(artH - 58 * Math.min(u, 1.3));
-	/** The height of the largest bottle, in pixels. */
-	const size = $derived(
-		w > 0 ? Math.min(foot - low + (w > 700 ? 60 : -4), ((w * 0.36) / 80) * 232) : 0
-	);
-	/** The middle of today's bottle. */
-	const left = $derived(w * (w > 700 ? 0.36 : 0.27));
-	/** The middle of the other bottle. */
-	const right = $derived(w * (w > 700 ? 0.72 : 0.74));
 
-	/** The bottle's scale: taller is fitter, and a day without a load keeps the smallest height. */
-	const scaleOf = (load: DayLoad | null) =>
-		load?.fitness != null && most > 0 ? load.fitness / most : 0.62;
-	/** Fuller is fresher; a day without a load is an empty bottle. */
-	const fillOf = (load: DayLoad | null) =>
-		load ? bottleFill({ ctl: load.fitness, tsb: load.form }) : 0;
-
-	/** Puts a bottle on the floor. */
-	const stand = (load: DayLoad | null, x: number) => {
-		const s = (size / 232) * scaleOf(load);
-		return { s, x: x - 60 * s, y: foot - 232 * s, load };
-	};
-	/** The two bottles as the drawing wants them: a year ago first, then today. */
-	const pair = $derived(
-		[stand(then, left), stand(now, right)].map(({ s, x, y, load }) => ({
-			x,
-			y,
-			k: s,
-			level: levelOf(fillOf(load), true)
-		}))
+	/** The measured picture; null until the sizes are known. */
+	const stage = $derived(
+		w && h && low
+			? TIME.bottles({
+					sport,
+					w,
+					h: Math.round(low + h),
+					q: sharpness(),
+					low: Math.round(low)
+				})
+			: null
 	);
-	/** The water drawing, loaded only for a sport on the water. */
-	let waterArt = $state<typeof WATERTIME | null>(null);
-	const water = $derived(waterSport(sport) ? sport : null);
-	$effect(() => {
-		let active = true;
-		waterArt = null;
-		if (water)
-			void waterDrawing(water, 'time').then((art) => {
-				if (active) waterArt = art;
-			});
-		return () => {
-			active = false;
-		};
+	/** Taller is fitter and fuller is fresher; a day without a load is a small empty bottle. */
+	const bottle = (load: DayLoad | null) => ({
+		high: load?.fitness != null && most > 0 ? load.fitness / most : 0,
+		full: load ? bottleFill({ ctl: load.fitness, tsb: load.form }) : 0
 	});
-	/** The land and both bottles; null until the size is known. */
-	const art = $derived.by(() => {
-		if (!(w > 0 && h > 0)) return null;
-		if (waterSport(sport))
-			return waterArt
-				? TIME.bottles({
-						w,
-						h: artH,
-						pair,
-						run: false,
-						behind: waterArt.land[sport]
-					})
-				: null;
-		return TIME.bottles({ w, h: artH, pair, run: sport === 'run' });
+	/** Paints both bottles on the wall. */
+	const draw = $derived.by((): Draw => {
+		const [land, both] = [stage, { then: bottle(then), now: bottle(now) }];
+		return (ctx, { layers }) => land && TIME.paintBottles(ctx, land, { layers, ...both });
 	});
 </script>
 
 <div class="bottles" bind:this={root} bind:clientWidth={w}>
-	{#if art}
-		<Drawing {art} box={[0, 0, w, artH]} class="fill" />
-		<span class="pin name then" aria-hidden="true" style:left="{left}px">{other}</span>
-		<span class="pin name" aria-hidden="true" style:left="{right}px">{m.today}</span>
+	{#if stage}
+		<TimeCanvas scene={stage.scene} poses={[]} {who} {shelf} height={low + h} {draw} />
+		{#each [{ name: 'then', text: other, x: stage.at.then }, { name: 'now', text: m.today, x: stage.at.now }] as { name, text, x } (name)}
+			<span class="pin {name}" aria-hidden="true" style:left="{x}px" style:top="{stage.names}px">
+				{text}
+			</span>
+		{/each}
 	{/if}
 </div>
 
@@ -130,33 +96,12 @@
 		flex: 1;
 		min-height: 260px;
 	}
-	.bottles > :global(.fill) {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: auto;
-		bottom: auto;
-	}
 	.pin {
-		position: absolute;
-		bottom: 0.9rem;
-		translate: -50%;
-		padding: 0 0.7rem;
-		border-radius: 99px;
-		background: var(--poster-paper);
-		color: var(--athlete-ink);
-		font-weight: 700;
-		line-height: 30px;
-		white-space: nowrap;
-		pointer-events: none;
-	}
-	.pin.then {
-		background: var(--athlete-ink);
-		color: var(--poster-paper);
+		translate: -50% -50%;
 	}
 	@container time (max-height: 44rem) and (max-width: 999px) {
 		.bottles {
-			min-height: 200px;
+			min-height: 170px;
 		}
 	}
 </style>

@@ -11,7 +11,13 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
-	import { application, selectedSport, showUsedSports, shownSports } from '$lib/composition';
+	import {
+		application,
+		chosenPerson,
+		selectedSport,
+		showUsedSports,
+		shownSports
+	} from '$lib/composition';
 	import { sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
 	import {
@@ -39,7 +45,7 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 	/** The library as it was read; null while loading. */
 	let result = $state.raw<Result<LibraryDto> | null>(null);
 	/** Man or woman, as chosen on the Athlete page. */
-	let who = $state<'man' | 'woman'>('man');
+	const who = chosenPerson();
 	/** The workouts that were saved for later. */
 	let savedIds = $state.raw<readonly string[]>([]);
 	/** How often the athlete asked for another one. */
@@ -80,8 +86,6 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 		const app = await application();
 		const [saved, read] = await Promise.all([app.readSavedWorkouts(), app.readLibrary()]);
 		if (saved.ok) savedIds = saved.value;
-		const body = app.bodyChoice.read();
-		if (body.ok && body.value) who = body.value;
 		result = read;
 	}
 	onMount(() => {
@@ -243,7 +247,6 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 </div>
 
 <style>
-	/* The numbers are the prototype's: docs/prototypes/library/1-time-and-legs.html. */
 	.library {
 		display: flex;
 		flex-direction: column;
@@ -356,7 +359,8 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 		.page {
 			flex: 1;
 			display: grid;
-			grid-template-columns: minmax(26rem, 5fr) 7fr;
+			/* The land gets the width; the workouts fit a column. */
+			grid-template-columns: 1fr 26rem;
 		}
 		.answer {
 			margin: 0;
@@ -364,18 +368,7 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 			border-radius: 0;
 		}
 		.hero .shape {
-			height: 26dvh;
-		}
-		.hero b,
-		.hero em {
-			font-size: 2.5rem;
-		}
-		.act {
-			max-width: 28rem;
-		}
-		.more {
-			grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-			column-gap: 2rem;
+			height: 7rem;
 		}
 	}
 </style>
