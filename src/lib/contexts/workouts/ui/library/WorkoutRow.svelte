@@ -4,6 +4,7 @@
 One row in a list of workouts.
 -->
 <script lang="ts">
+	import { libraryName } from '$lib/shared-kernel/library-name';
 	import { hours } from '$lib/shared-kernel/format';
 	import { resolve } from '$app/paths';
 	import type { LibraryWorkoutDto } from '../../application/dto';
@@ -18,6 +19,8 @@ One row in a list of workouts.
 		note,
 		large = false
 	}: { item: LibraryWorkoutDto; note?: string; large?: boolean } = $props();
+	/** The name as it is shown. */
+	const name = $derived(libraryName(item.id, item.name));
 	/** The effort and the remark in words. */
 	const effort = $derived(`${effortLabel(item)}${note ? `, ${note}` : ''}`);
 	/** The length in words. */
@@ -28,10 +31,10 @@ One row in a list of workouts.
 	<a
 		class={['row', { large }]}
 		href={resolve('/workout/[id]', { id: item.id })}
-		aria-label="{item.name}, {effort}, {time}"
+		aria-label="{name}, {effort}, {time}"
 	>
 		<span class="shape"><EffortShape blocks={blocksOf(item)} width={96} height={44} /></span>
-		<span><b>{item.name}</b><small>{effort}</small></span>
+		<span><b>{name}</b><small>{effort}</small></span>
 		<em>{time}</em>
 	</a>
 </li>

@@ -5,6 +5,8 @@ A swim to read at the pool. It records nothing: it keeps your place for today an
 in afterwards.
 -->
 <script lang="ts">
+	import { libraryName } from '$lib/shared-kernel/library-name';
+	import { phrase } from '$lib/ui/phrases';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -115,7 +117,7 @@ in afterwards.
 
 {#if workout}
 	<PoolCard
-		name={workout.name}
+		name={libraryName(workout.id, workout.name)}
 		size={poolSize(workout)}
 		lanes={poolLanes(workout, pace)}
 		{now}
@@ -136,7 +138,7 @@ in afterwards.
 		onsaved={saved}
 	/>
 {:else if failure}
-	<p role="alert">{failure}</p>
+	<p role="alert">{phrase(failure)}</p>
 	<p><a href={resolve('/workout/[id]', { id })}>{m.close}</a></p>
 {:else}
 	<p role="status">{m.opening}</p>

@@ -5,6 +5,7 @@ The switch for Android's own backup, in the Backups panel of the Android app. A 
 from another phone is offered here first.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { settled } from '$lib/shared-kernel/types';
 	import { onMount } from 'svelte';
 	import { formatDateTime } from '$lib/shared-kernel/format';
@@ -118,7 +119,7 @@ from another phone is offered here first.
 		{#if now?.tooLarge}<p>{m.phone_too_large}</p>{/if}
 	{/if}
 	<p role="status">{busy ? m.phone_busy : done}</p>
-	{#if error}<p role="alert">{error}</p>{/if}
+	{#if error}<p role="alert">{phrase(error)}</p>{/if}
 </section>
 
 <style>

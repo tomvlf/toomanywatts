@@ -1,0 +1,89 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Main":
+  - list:
+    - listitem:
+      - link "Home":
+        - /url: /
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - button "Train"
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+- navigation "Settings pages":
+  - link "Back":
+    - /url: /athlete
+  - link "Privacy":
+    - /url: /privacy
+- main:
+  - heading "Settings" [level=1]
+  - region "Comes in":
+    - heading "Comes in" [level=2]
+    - list:
+      - listitem:
+        - link "Devices Bluetooth or simulator Add":
+          - /url: "#devices"
+      - listitem:
+        - link "Files Strava ZIP, FIT or GPX Import":
+          - /url: "#import"
+      - listitem:
+        - 'link "Permissions Bluetooth: Not available in this browser Open"':
+          - /url: "#permissions"
+  - region "Stays on this device":
+    - heading "Stays on this device" [level=2]
+    - paragraph: 24 activities
+    - list:
+      - listitem:
+        - link "Storage 21.1 MB, not persistent":
+          - /url: "#storage"
+      - listitem:
+        - link "Analysis Done":
+          - /url: "#analysis"
+      - listitem:
+        - link "Double activities None":
+          - /url: "#doubles"
+      - listitem:
+        - link "Snapshots None":
+          - /url: "#snapshots"
+      - listitem:
+        - link "Bike weight 9 kg":
+          - /url: "#bike"
+      - listitem:
+        - link "Color scheme Sage light":
+          - /url: "#colors"
+      - listitem:
+        - link "Language Browser default":
+          - /url: "#language"
+      - listitem:
+        - link "Status Works offline":
+          - /url: "#status"
+      - listitem:
+        - link "Licenses Apache 2.0":
+          - /url: "#licenses"
+      - listitem:
+        - link "Erase local data":
+          - /url: "#erase"
+  - region "Goes out":
+    - heading "Goes out" [level=2]
+    - list:
+      - listitem:
+        - link "Intervals.icu Off Connect":
+          - /url: "#intervals"
+      - listitem:
+        - link "Chat Off Connect":
+          - /url: "#ai"
+      - listitem:
+        - link "Map background Off Turn on":
+          - /url: "#map"
+      - listitem:
+        - link "Backups A file you keep Back up":
+          - /url: "#backups"
+      - listitem:
+        - link "Climbs A CSV file you keep Export":
+          - /url: "#climbs"

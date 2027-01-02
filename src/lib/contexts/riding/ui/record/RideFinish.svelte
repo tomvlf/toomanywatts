@@ -4,6 +4,7 @@
 The screen after a ride: how it went, and save or throw away.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatNumber } from '$lib/shared-kernel/format';
 	import { formatClock, formatMetres, formatPace } from '$lib/shared-kernel/units';
 	import type { RunStep } from '../../application/use-cases/RunWorkout';
@@ -240,7 +241,7 @@ The screen after a ride: how it went, and save or throw away.
 				{/if}
 			</div>
 			<div class="f-act">
-				{#if session.error}<p class="f-error" role="alert">{session.error}</p>{/if}
+				{#if session.error}<p class="f-error" role="alert">{phrase(session.error)}</p>{/if}
 				{#if asked}
 					<p class="f-ask">{m.discard_ride_question}</p>
 					<button type="button" class="go" onclick={() => (asked = false)}>{m.keep}</button>

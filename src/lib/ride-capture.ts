@@ -3,6 +3,7 @@
  * The ride capture session the cockpit drives: start, record, checkpoint, save, and the rides a
  * closed tab left unsaved. It binds riding's use cases to devices, GPS and storage.
  */
+import { libraryName } from '$lib/shared-kernel/library-name';
 import { application, bus, devices, outdoor as outdoorApp } from './composition';
 import { err, ok, type Result } from './shared-kernel/types';
 import { append } from './shared-kernel/arrays';
@@ -74,7 +75,7 @@ const reportForgotten = (result: Result<void>) => {
 async function workoutTitle(workoutId: string): Promise<string | null> {
 	try {
 		const described = await (await application()).get(workoutId);
-		return described.ok ? described.value.name.trim() || null : null;
+		return described.ok ? libraryName(workoutId, described.value.name.trim()) || null : null;
 	} catch {
 		return null;
 	}

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { resolve } from '$app/paths';
 	import type { Snippet } from 'svelte';
 	import type {
@@ -340,15 +341,15 @@
 	{/if}
 	{#if loadError}
 		<p class="alert" role="alert">
-			{loadError}
+			{phrase(loadError)}
 			<button type="button" onclick={onretry}>{m.try_again}</button>
 		</p>
 	{/if}
 	{#if notice}
-		<p class="alert" role="alert">{notice}</p>
+		<p class="alert" role="alert">{phrase(notice)}</p>
 	{/if}
 	{#if changeError}
-		<p class="alert" role="alert">{changeError}</p>
+		<p class="alert" role="alert">{phrase(changeError)}</p>
 	{/if}
 	{#if message}
 		<div

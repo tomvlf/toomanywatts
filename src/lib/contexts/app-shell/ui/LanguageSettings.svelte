@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import type { Result } from '$lib/shared-kernel/types';
 	import type { LanguageChoice, LanguageDto } from '../application/dto';
 	import { languageFor } from '../application/queries/language';
@@ -74,7 +75,7 @@
 		{/each}
 	</fieldset>
 	<p role="status">{m.language_status(spoken)}</p>
-	<p role="alert">{error}</p>
+	<p role="alert">{phrase(error)}</p>
 </section>
 
 <style>

@@ -1,0 +1,2045 @@
+[
+  {
+    "label": "targeted-landscape-workout",
+    "route": "http://localhost:4173/player",
+    "font": 16,
+    "ride": true,
+    "metrics": {
+      "url": "/player",
+      "title": "Train",
+      "scheme": "sage",
+      "rootFont": 16,
+      "viewport": {
+        "width": 844,
+        "height": 390
+      },
+      "document": {
+        "horizontalOverflow": 0,
+        "verticalOverflow": 0,
+        "scrollWidth": 844,
+        "scrollHeight": 390
+      },
+      "main": {
+        "clientHeight": 390,
+        "scrollHeight": 390,
+        "verticalOverflow": 0,
+        "clientWidth": 844,
+        "scrollWidth": 844,
+        "horizontalOverflow": 0
+      },
+      "interactiveCount": 5,
+      "smallTargets": [
+        {
+          "tag": "a",
+          "class": "skip-link",
+          "name": "Skip to content",
+          "text": "Skip to content",
+          "width": 144,
+          "height": 44,
+          "fontSize": 16
+        }
+      ],
+      "wcagSmallTargets": [],
+      "unnamed": [],
+      "placeholderOnly": [],
+      "smallText": [],
+      "clipped": [
+        {
+          "tag": "h1",
+          "class": "visually-hidden svelte-nefmhu",
+          "name": "Ride cockpit",
+          "text": "Ride cockpit",
+          "width": 1,
+          "height": 1,
+          "fontSize": 50.64
+        }
+      ],
+      "overlaps": [],
+      "nestedInteractive": [],
+      "focusableInAriaHidden": [],
+      "imagesWithoutAlt": [],
+      "headings": [
+        {
+          "level": 1,
+          "text": "Ride cockpit",
+          "class": "visually-hidden svelte-nefmhu",
+          "visible": true
+        },
+        {
+          "level": 2,
+          "text": "Warm-up",
+          "class": "svelte-aesuuq",
+          "visible": true
+        },
+        {
+          "level": 2,
+          "text": "Sensors and options",
+          "class": "svelte-185xwm9",
+          "visible": false
+        }
+      ],
+      "canvases": [
+        {
+          "class": "disc-canvas svelte-1q5nc0d",
+          "role": null,
+          "label": null,
+          "labelledby": null,
+          "fallback": "",
+          "width": 400,
+          "height": 378
+        }
+      ],
+      "mainText": "Ride cockpit -- of 128 W Warm-up then 135 W 1:00 Cadence --Heart --To go 1:00:00 +1 min Intensity 100% Sensors and options No sensor connected. Connect a device This browser cannot reach Bluetooth devices. Use Chrome, Edge, Opera, Brave or Samsung Internet over HTTPS. The simulator and riding without sensors still work. Trainer holds the target FTP 250 W"
+    },
+    "console": {
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "label": "targeted-landscape-slider",
+    "before": {
+      "title": "Warm-up",
+      "buttons": [
+        {
+          "name": "Back",
+          "width": 56,
+          "height": 56,
+          "display": "grid"
+        },
+        {
+          "name": "Skip",
+          "width": 56,
+          "height": 56,
+          "display": "grid"
+        },
+        {
+          "name": "One minute more",
+          "width": 60,
+          "height": 48,
+          "display": "grid"
+        },
+        {
+          "name": "Pause",
+          "width": 72,
+          "height": 72,
+          "display": "grid"
+        }
+      ],
+      "main": {
+        "display": "grid",
+        "visibility": "visible",
+        "x": 581,
+        "y": 222.984375,
+        "width": 72,
+        "height": 72,
+        "text": ""
+      },
+      "volume": {
+        "display": "none",
+        "visibility": "visible",
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "text": "Intensity 100%"
+      },
+      "slider": {
+        "display": "inline-block",
+        "visibility": "visible",
+        "x": 0,
+        "y": 0,
+        "width": 0,
+        "height": 0,
+        "text": ""
+      },
+      "viewport": {
+        "width": 844,
+        "height": 390
+      }
+    }
+  },
+  {
+    "label": "targeted-workout-done-after-space",
+    "route": "http://localhost:4173/player",
+    "font": 16,
+    "ride": true,
+    "metrics": {
+      "url": "/player",
+      "title": "Train",
+      "scheme": "sage",
+      "rootFont": 16,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "document": {
+        "horizontalOverflow": 0,
+        "verticalOverflow": 0,
+        "scrollWidth": 390,
+        "scrollHeight": 844
+      },
+      "main": {
+        "clientHeight": 844,
+        "scrollHeight": 844,
+        "verticalOverflow": 0,
+        "clientWidth": 390,
+        "scrollWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "interactiveCount": 2,
+      "smallTargets": [
+        {
+          "tag": "a",
+          "class": "skip-link",
+          "name": "Skip to content",
+          "text": "Skip to content",
+          "width": 144,
+          "height": 44,
+          "fontSize": 16
+        }
+      ],
+      "wcagSmallTargets": [],
+      "unnamed": [],
+      "placeholderOnly": [],
+      "smallText": [],
+      "clipped": [
+        {
+          "tag": "h1",
+          "class": "visually-hidden svelte-nefmhu",
+          "name": "Ride cockpit",
+          "text": "Ride cockpit",
+          "width": 1,
+          "height": 1,
+          "fontSize": 36
+        },
+        {
+          "tag": "span",
+          "class": "unit svelte-aesuuq",
+          "name": "rpm",
+          "text": "rpm",
+          "width": 1,
+          "height": 1,
+          "fontSize": 24
+        },
+        {
+          "tag": "span",
+          "class": "unit svelte-aesuuq",
+          "name": "bpm",
+          "text": "bpm",
+          "width": 1,
+          "height": 1,
+          "fontSize": 24
+        }
+      ],
+      "overlaps": [],
+      "nestedInteractive": [],
+      "focusableInAriaHidden": [],
+      "imagesWithoutAlt": [],
+      "headings": [
+        {
+          "level": 1,
+          "text": "Ride cockpit",
+          "class": "visually-hidden svelte-nefmhu",
+          "visible": true
+        },
+        {
+          "level": 2,
+          "text": "Workout done",
+          "class": "svelte-aesuuq",
+          "visible": true
+        },
+        {
+          "level": 2,
+          "text": "Sensors and options",
+          "class": "svelte-185xwm9",
+          "visible": false
+        }
+      ],
+      "canvases": [
+        {
+          "class": "disc-canvas svelte-1q5nc0d",
+          "role": null,
+          "label": null,
+          "labelledby": null,
+          "fallback": "",
+          "width": 378,
+          "height": 577.421875
+        }
+      ],
+      "mainText": "Ride cockpit 119 watts Workout done Keep riding or finish 0:08 Cadence 90 rpmHeart 106 bpmTime 0:08 Sensors and options No sensor connected. Connect a device This browser cannot reach Bluetooth devices. Use Chrome, Edge, Opera, Brave or Samsung Internet over HTTPS. The simulator and riding without sensors still work. Trainer holds the target FTP 250 W"
+    },
+    "console": {
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "label": "targeted-workout-done-keyboard",
+    "transitions": [
+      {
+        "index": 0,
+        "title": "Warm-up",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 1,
+        "title": "Warm-up",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 2,
+        "title": "Warm-up",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 3,
+        "title": "Warm-up",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 4,
+        "title": "Warm-up",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 5,
+        "title": "Warm-up",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 6,
+        "title": "Interval 1 of 6",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 7,
+        "title": "Interval 2 of 6",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 8,
+        "title": "Interval 3 of 6",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 9,
+        "title": "Interval 4 of 6",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 10,
+        "title": "Easy",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 11,
+        "title": "Interval 5 of 6",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 12,
+        "title": "Easy",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 13,
+        "title": "Interval 6 of 6",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 14,
+        "title": "Cool-down",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 15,
+        "title": "Cool-down",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 16,
+        "title": "Cool-down",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 17,
+        "title": "Cool-down",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 18,
+        "title": "Cool-down",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 19,
+        "title": "Cool-down",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 20,
+        "title": "Cool-down",
+        "buttons": [
+          "Back",
+          "Skip",
+          "One minute more",
+          "Pause"
+        ]
+      },
+      {
+        "index": 21,
+        "title": "Workout done",
+        "buttons": [
+          "Finish"
+        ]
+      }
+    ],
+    "before": {
+      "title": "Workout done",
+      "buttons": [
+        {
+          "name": "Finish",
+          "width": 92,
+          "height": 92,
+          "display": "grid"
+        }
+      ],
+      "main": {
+        "display": "grid",
+        "visibility": "visible",
+        "x": 149,
+        "y": 734,
+        "width": 92,
+        "height": 92,
+        "text": ""
+      },
+      "volume": null,
+      "slider": null,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      }
+    },
+    "after": {
+      "state": {
+        "title": "Workout done",
+        "buttons": [
+          {
+            "name": "Finish",
+            "width": 92,
+            "height": 92,
+            "display": "grid"
+          }
+        ],
+        "main": {
+          "display": "grid",
+          "visibility": "visible",
+          "x": 149,
+          "y": 734,
+          "width": 92,
+          "height": 92,
+          "text": ""
+        },
+        "volume": null,
+        "slider": null,
+        "viewport": {
+          "width": 390,
+          "height": 844
+        }
+      },
+      "pausedVisible": false,
+      "url": "http://localhost:4173/player"
+    }
+  },
+  {
+    "label": "targeted-year-heatmap",
+    "route": "http://localhost:4173/activities?unit=year&day=2027-02-04",
+    "font": 16,
+    "ride": false,
+    "metrics": {
+      "url": "/activities",
+      "title": "Activities",
+      "scheme": "sage",
+      "rootFont": 16,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "document": {
+        "horizontalOverflow": 0,
+        "verticalOverflow": 0,
+        "scrollWidth": 390,
+        "scrollHeight": 844
+      },
+      "main": {
+        "clientHeight": 735,
+        "scrollHeight": 752,
+        "verticalOverflow": 17,
+        "clientWidth": 390,
+        "scrollWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "interactiveCount": 56,
+      "smallTargets": [
+        {
+          "tag": "button",
+          "class": "sum svelte-ovrfzz",
+          "name": "Numbers: 18 activities",
+          "text": "Numbers: 18 activities",
+          "width": 107.4,
+          "height": 36,
+          "fontSize": 15
+        },
+        {
+          "tag": "button",
+          "class": "svelte-1z0x2j7",
+          "name": "January, 19 h 37",
+          "text": "J",
+          "width": 29.8,
+          "height": 255.9,
+          "fontSize": 14
+        },
+        {
+          "tag": "button",
+          "class": "now svelte-1z0x2j7",
+          "name": "February, 1 h",
+          "text": "F",
+          "width": 29.8,
+          "height": 255.9,
+          "fontSize": 14
+        },
+        {
+          "tag": "button",
+          "class": "svelte-1z0x2j7",
+          "name": "March, 0 min",
+          "text": "M",
+          "width": 29.8,
+          "height": 255.9,
+          "fontSize": 14
+        },
+        {
+          "tag": "button",
+          "class": "svelte-1z0x2j7",
+          "name": "April, 0 min",
+          "text": "A",
+          "width": 29.8,
+          "height": 255.9,
+          "fontSize": 14
+        },
+        {
+          "tag": "button",
+          "class": "svelte-1z0x2j7",
+          "name": "May, 0 min",
+          "text": "M",
+          "width": 29.8,
+          "height": 255.9,
+          "fontSize": 14
+        },
+        {
+          "tag": "button",
+          "class": "svelte-1z0x2j7",
+          "name": "June, 0 min",
+          "text": "J",
+          "width": 29.8,
+          "height": 255.9,
+          "fontSize": 14
+        },
+        {
+          "tag": "button",
+          "class": "svelte-1z0x2j7",
+          "name": "July, 0 min",
+          "text": "J",
+          "width": 29.8,
+          "height": 255.9,
+          "fontSize": 14
+        },
+        {
+          "tag": "button",
+          "class": "svelte-1z0x2j7",
+          "name": "August, 0 min",
+          "text": "A",
+          "width": 29.8,
+          "height": 255.9,
+          "fontSize": 14
+        },
+        {
+          "tag": "button",
+          "class": "svelte-1z0x2j7",
+          "name": "September, 0 min",
+          "text": "S",
+          "width": 29.8,
+          "height": 255.9,
+          "fontSize": 14
+        },
+        {
+          "tag": "button",
+          "class": "svelte-1z0x2j7",
+          "name": "October, 0 min",
+          "text": "O",
+          "width": 29.8,
+          "height": 255.9,
+          "fontSize": 14
+        },
+        {
+          "tag": "button",
+          "class": "svelte-1z0x2j7",
+          "name": "November, 0 min",
+          "text": "N",
+          "width": 29.8,
+          "height": 255.9,
+          "fontSize": 14
+        },
+        {
+          "tag": "button",
+          "class": "svelte-1z0x2j7",
+          "name": "December, 0 min",
+          "text": "D",
+          "width": 29.8,
+          "height": 255.9,
+          "fontSize": 14
+        },
+        {
+          "tag": "button",
+          "class": "cell today svelte-wvmdn1",
+          "name": "Thursday 4 February 2027: No activities",
+          "text": "",
+          "width": 4.2,
+          "height": 4.2,
+          "fontSize": 16
+        }
+      ],
+      "wcagSmallTargets": [
+        {
+          "tag": "button",
+          "class": "cell today svelte-wvmdn1",
+          "name": "Thursday 4 February 2027: No activities",
+          "text": "",
+          "width": 4.2,
+          "height": 4.2,
+          "fontSize": 16
+        }
+      ],
+      "unnamed": [],
+      "placeholderOnly": [],
+      "smallText": [
+        {
+          "tag": "span",
+          "class": "",
+          "name": "Home",
+          "text": "Home",
+          "width": 33,
+          "height": 18.6,
+          "fontSize": 12
+        },
+        {
+          "tag": "span",
+          "class": "",
+          "name": "Coach",
+          "text": "Coach",
+          "width": 36,
+          "height": 18.6,
+          "fontSize": 12
+        },
+        {
+          "tag": "span",
+          "class": "",
+          "name": "Activities",
+          "text": "Activities",
+          "width": 54,
+          "height": 18.6,
+          "fontSize": 12
+        },
+        {
+          "tag": "span",
+          "class": "",
+          "name": "Athlete",
+          "text": "Athlete",
+          "width": 42,
+          "height": 18.6,
+          "fontSize": 12
+        },
+        {
+          "tag": "th",
+          "class": "svelte-sdycj6",
+          "name": "MONTH",
+          "text": "Month",
+          "width": 101.3,
+          "height": 36.3,
+          "fontSize": 12.8
+        },
+        {
+          "tag": "th",
+          "class": "num svelte-sdycj6",
+          "name": "DIST.",
+          "text": "Dist.",
+          "width": 47,
+          "height": 36.3,
+          "fontSize": 12.8
+        },
+        {
+          "tag": "th",
+          "class": "num svelte-sdycj6",
+          "name": "MOVING TIME",
+          "text": "Moving time",
+          "width": 103,
+          "height": 36.3,
+          "fontSize": 12.8
+        },
+        {
+          "tag": "th",
+          "class": "num svelte-sdycj6",
+          "name": "ELEV.",
+          "text": "Elev.",
+          "width": 51,
+          "height": 36.3,
+          "fontSize": 12.8
+        },
+        {
+          "tag": "th",
+          "class": "num svelte-sdycj6",
+          "name": "LOAD",
+          "text": "Load",
+          "width": 51,
+          "height": 36.3,
+          "fontSize": 12.8
+        },
+        {
+          "tag": "th",
+          "class": "svelte-sdycj6",
+          "name": "ACTIVE DAYS",
+          "text": "Active days",
+          "width": 114,
+          "height": 36.3,
+          "fontSize": 12.8
+        },
+        {
+          "tag": "span",
+          "class": "visually-hidden svelte-sdycj6",
+          "name": "BY KIND",
+          "text": "By kind",
+          "width": 1,
+          "height": 1,
+          "fontSize": 12.8
+        },
+        {
+          "tag": "span",
+          "class": "sub svelte-sdycj6",
+          "name": "1 activity",
+          "text": "1 activity",
+          "width": 85.3,
+          "height": 21.1,
+          "fontSize": 13.6
+        },
+        {
+          "tag": "th",
+          "class": "svelte-sdycj6",
+          "name": "KIND",
+          "text": "Kind",
+          "width": 48,
+          "height": 36.3,
+          "fontSize": 12.8
+        },
+        {
+          "tag": "th",
+          "class": "svelte-sdycj6",
+          "name": "SHARE OF MOVING TIME",
+          "text": "Share of moving time",
+          "width": 169,
+          "height": 36.3,
+          "fontSize": 12.8
+        },
+        {
+          "tag": "th",
+          "class": "num svelte-sdycj6",
+          "name": "ACTIVITIES",
+          "text": "Activities",
+          "width": 85,
+          "height": 36.3,
+          "fontSize": 12.8
+        },
+        {
+          "tag": "span",
+          "class": "sub svelte-sdycj6",
+          "name": "17 activities",
+          "text": "17 activities",
+          "width": 85.3,
+          "height": 21.1,
+          "fontSize": 13.6
+        },
+        {
+          "tag": "span",
+          "class": "month svelte-wvmdn1",
+          "name": "Jan",
+          "text": "Jan",
+          "width": 21.7,
+          "height": 16.3,
+          "fontSize": 11.628
+        },
+        {
+          "tag": "span",
+          "class": "month svelte-wvmdn1",
+          "name": "Feb",
+          "text": "Feb",
+          "width": 21.7,
+          "height": 16.3,
+          "fontSize": 11.628
+        },
+        {
+          "tag": "span",
+          "class": "month svelte-wvmdn1",
+          "name": "Mar",
+          "text": "Mar",
+          "width": 21.7,
+          "height": 16.3,
+          "fontSize": 11.628
+        },
+        {
+          "tag": "span",
+          "class": "month svelte-wvmdn1",
+          "name": "Apr",
+          "text": "Apr",
+          "width": 21.7,
+          "height": 16.3,
+          "fontSize": 11.628
+        },
+        {
+          "tag": "span",
+          "class": "month svelte-wvmdn1",
+          "name": "May",
+          "text": "May",
+          "width": 21.7,
+          "height": 16.3,
+          "fontSize": 11.628
+        },
+        {
+          "tag": "span",
+          "class": "month svelte-wvmdn1",
+          "name": "Jun",
+          "text": "Jun",
+          "width": 21.7,
+          "height": 16.3,
+          "fontSize": 11.628
+        },
+        {
+          "tag": "span",
+          "class": "month svelte-wvmdn1",
+          "name": "Jul",
+          "text": "Jul",
+          "width": 21.7,
+          "height": 16.3,
+          "fontSize": 11.628
+        },
+        {
+          "tag": "span",
+          "class": "month svelte-wvmdn1",
+          "name": "Aug",
+          "text": "Aug",
+          "width": 21.7,
+          "height": 16.3,
+          "fontSize": 11.628
+        },
+        {
+          "tag": "span",
+          "class": "month svelte-wvmdn1",
+          "name": "Sept",
+          "text": "Sept",
+          "width": 21.7,
+          "height": 16.3,
+          "fontSize": 11.628
+        },
+        {
+          "tag": "span",
+          "class": "month svelte-wvmdn1",
+          "name": "Oct",
+          "text": "Oct",
+          "width": 21.7,
+          "height": 16.3,
+          "fontSize": 11.628
+        },
+        {
+          "tag": "span",
+          "class": "month svelte-wvmdn1",
+          "name": "Nov",
+          "text": "Nov",
+          "width": 21.7,
+          "height": 16.3,
+          "fontSize": 11.628
+        },
+        {
+          "tag": "span",
+          "class": "month svelte-wvmdn1",
+          "name": "Dec",
+          "text": "Dec",
+          "width": 21.7,
+          "height": 16.3,
+          "fontSize": 11.628
+        },
+        {
+          "tag": "span",
+          "class": "weekday svelte-wvmdn1",
+          "name": "Mon",
+          "text": "Mon",
+          "width": 32,
+          "height": 9.6,
+          "fontSize": 9.6
+        },
+        {
+          "tag": "span",
+          "class": "weekday svelte-wvmdn1",
+          "name": "Wed",
+          "text": "Wed",
+          "width": 32,
+          "height": 9.6,
+          "fontSize": 9.6
+        },
+        {
+          "tag": "span",
+          "class": "weekday svelte-wvmdn1",
+          "name": "Fri",
+          "text": "Fri",
+          "width": 32,
+          "height": 9.6,
+          "fontSize": 9.6
+        }
+      ],
+      "clipped": [
+        {
+          "tag": "h1",
+          "class": "visually-hidden",
+          "name": "Activities",
+          "text": "Activities",
+          "width": 1,
+          "height": 1,
+          "fontSize": 36
+        },
+        {
+          "tag": "span",
+          "class": "visually-hidden",
+          "name": "24 activities",
+          "text": "24 activities",
+          "width": 1,
+          "height": 1,
+          "fontSize": 19
+        },
+        {
+          "tag": "span",
+          "class": "visually-hidden",
+          "name": "Numbers:",
+          "text": "Numbers:",
+          "width": 1,
+          "height": 1,
+          "fontSize": 15
+        },
+        {
+          "tag": "span",
+          "class": "visually-hidden svelte-sdycj6",
+          "name": "BY KIND",
+          "text": "By kind",
+          "width": 1,
+          "height": 1,
+          "fontSize": 12.8
+        },
+        {
+          "tag": "span",
+          "class": "visually-hidden svelte-sdycj6",
+          "name": "days with an activity",
+          "text": "days with an activity",
+          "width": 1,
+          "height": 1,
+          "fontSize": 16
+        },
+        {
+          "tag": "span",
+          "class": "visually-hidden svelte-sdycj6",
+          "name": "February by kind",
+          "text": "February by kind",
+          "width": 1,
+          "height": 1,
+          "fontSize": 16
+        },
+        {
+          "tag": "span",
+          "class": "visually-hidden svelte-sdycj6",
+          "name": "days with an activity",
+          "text": "days with an activity",
+          "width": 1,
+          "height": 1,
+          "fontSize": 16
+        },
+        {
+          "tag": "span",
+          "class": "visually-hidden svelte-sdycj6",
+          "name": "January by kind",
+          "text": "January by kind",
+          "width": 1,
+          "height": 1,
+          "fontSize": 16
+        }
+      ],
+      "overlaps": [
+        {
+          "a": {
+            "tag": "a",
+            "class": "svelte-9g2j90",
+            "name": "Home",
+            "text": "Home",
+            "width": 78,
+            "height": 56,
+            "fontSize": 12
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "19 Tue Ride Ride 53 min",
+            "text": "19Tue Ride Ride Ride 53 min Distance -- Time 53 min Climbing -- Speed -- Heart rate -- Power -- Load 36",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 62,
+          "overlapY": 43.1875
+        },
+        {
+          "a": {
+            "tag": "a",
+            "class": "svelte-9g2j90",
+            "name": "Home",
+            "text": "Home",
+            "width": 78,
+            "height": 56,
+            "fontSize": 12
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "17 Sun Ride Ride 33 min",
+            "text": "17Sun Ride Ride Ride 33 min Distance -- Time 33 min Climbing -- Speed -- Heart rate -- Power -- Load 25",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 62,
+          "overlapY": 12.8125
+        },
+        {
+          "a": {
+            "tag": "a",
+            "class": "svelte-9g2j90",
+            "name": "Coach",
+            "text": "Coach",
+            "width": 78,
+            "height": 56,
+            "fontSize": 12
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "19 Tue Ride Ride 53 min",
+            "text": "19Tue Ride Ride Ride 53 min Distance -- Time 53 min Climbing -- Speed -- Heart rate -- Power -- Load 36",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 78,
+          "overlapY": 43.1875
+        },
+        {
+          "a": {
+            "tag": "a",
+            "class": "svelte-9g2j90",
+            "name": "Coach",
+            "text": "Coach",
+            "width": 78,
+            "height": 56,
+            "fontSize": 12
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "17 Sun Ride Ride 33 min",
+            "text": "17Sun Ride Ride Ride 33 min Distance -- Time 33 min Climbing -- Speed -- Heart rate -- Power -- Load 25",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 78,
+          "overlapY": 12.8125
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-9g2j90",
+            "name": "Train",
+            "text": "",
+            "width": 52,
+            "height": 52,
+            "fontSize": 16
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "19 Tue Ride Ride 53 min",
+            "text": "19Tue Ride Ride Ride 53 min Distance -- Time 53 min Climbing -- Speed -- Heart rate -- Power -- Load 36",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 52,
+          "overlapY": 48.1875
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-9g2j90",
+            "name": "Train",
+            "text": "",
+            "width": 52,
+            "height": 52,
+            "fontSize": 16
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "17 Sun Ride Ride 33 min",
+            "text": "17Sun Ride Ride Ride 33 min Distance -- Time 33 min Climbing -- Speed -- Heart rate -- Power -- Load 25",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 52,
+          "overlapY": 3.8125
+        },
+        {
+          "a": {
+            "tag": "a",
+            "class": "svelte-9g2j90",
+            "name": "Activities",
+            "text": "Activities",
+            "width": 78,
+            "height": 56,
+            "fontSize": 12
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "19 Tue Ride Ride 53 min",
+            "text": "19Tue Ride Ride Ride 53 min Distance -- Time 53 min Climbing -- Speed -- Heart rate -- Power -- Load 36",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 78,
+          "overlapY": 43.1875
+        },
+        {
+          "a": {
+            "tag": "a",
+            "class": "svelte-9g2j90",
+            "name": "Activities",
+            "text": "Activities",
+            "width": 78,
+            "height": 56,
+            "fontSize": 12
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "17 Sun Ride Ride 33 min",
+            "text": "17Sun Ride Ride Ride 33 min Distance -- Time 33 min Climbing -- Speed -- Heart rate -- Power -- Load 25",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 78,
+          "overlapY": 12.8125
+        },
+        {
+          "a": {
+            "tag": "a",
+            "class": "svelte-9g2j90",
+            "name": "Athlete",
+            "text": "Athlete",
+            "width": 78,
+            "height": 56,
+            "fontSize": 12
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "19 Tue Ride Ride 53 min",
+            "text": "19Tue Ride Ride Ride 53 min Distance -- Time 53 min Climbing -- Speed -- Heart rate -- Power -- Load 36",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 20,
+          "overlapY": 43.1875
+        },
+        {
+          "a": {
+            "tag": "a",
+            "class": "svelte-9g2j90",
+            "name": "Athlete",
+            "text": "Athlete",
+            "width": 78,
+            "height": 56,
+            "fontSize": 12
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "17 Sun Ride Ride 33 min",
+            "text": "17Sun Ride Ride Ride 33 min Distance -- Time 33 min Climbing -- Speed -- Heart rate -- Power -- Load 25",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 20,
+          "overlapY": 12.8125
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "January, 19 h 37",
+            "text": "J",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "2 Tue Ride Ride 1 h",
+            "text": "2Tue Ride Ride Ride 1 h Distance -- Time 1 h Climbing -- Speed -- Heart rate -- Power -- Load 43",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 29.828125,
+          "overlapY": 60
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "January, 19 h 37",
+            "text": "J",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "31 Sun Ride Ride 51 min",
+            "text": "31Sun Ride Ride Ride 51 min Distance -- Time 51 min Climbing -- Speed -- Heart rate -- Power -- Load 39",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 29.828125,
+          "overlapY": 60
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "January, 19 h 37",
+            "text": "J",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "30 Sat Ride Ride 2 h 23",
+            "text": "30Sat Ride Ride Ride 2 h 23 Distance -- Time 2 h 23 Climbing -- Speed -- Heart rate -- Power -- Load 105",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 29.828125,
+          "overlapY": 39.875
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "January, 19 h 37",
+            "text": "J",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "button",
+            "class": "link svelte-sdycj6",
+            "name": "February",
+            "text": "February",
+            "width": 69,
+            "height": 44,
+            "fontSize": 16.8
+          },
+          "overlapX": 17.828125,
+          "overlapY": 44
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "January, 19 h 37",
+            "text": "J",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "button",
+            "class": "link svelte-sdycj6",
+            "name": "January",
+            "text": "January",
+            "width": 63,
+            "height": 44,
+            "fontSize": 16.8
+          },
+          "overlapX": 17.828125,
+          "overlapY": 17.390625
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "now svelte-1z0x2j7",
+            "name": "February, 1 h",
+            "text": "F",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "2 Tue Ride Ride 1 h",
+            "text": "2Tue Ride Ride Ride 1 h Distance -- Time 1 h Climbing -- Speed -- Heart rate -- Power -- Load 43",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 29.84375,
+          "overlapY": 60
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "now svelte-1z0x2j7",
+            "name": "February, 1 h",
+            "text": "F",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "31 Sun Ride Ride 51 min",
+            "text": "31Sun Ride Ride Ride 51 min Distance -- Time 51 min Climbing -- Speed -- Heart rate -- Power -- Load 39",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 29.84375,
+          "overlapY": 60
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "now svelte-1z0x2j7",
+            "name": "February, 1 h",
+            "text": "F",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "30 Sat Ride Ride 2 h 23",
+            "text": "30Sat Ride Ride Ride 2 h 23 Distance -- Time 2 h 23 Climbing -- Speed -- Heart rate -- Power -- Load 105",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 29.84375,
+          "overlapY": 39.875
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "now svelte-1z0x2j7",
+            "name": "February, 1 h",
+            "text": "F",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "button",
+            "class": "link svelte-sdycj6",
+            "name": "February",
+            "text": "February",
+            "width": 69,
+            "height": 44,
+            "fontSize": 16.8
+          },
+          "overlapX": 29.84375,
+          "overlapY": 44
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "now svelte-1z0x2j7",
+            "name": "February, 1 h",
+            "text": "F",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "button",
+            "class": "link svelte-sdycj6",
+            "name": "January",
+            "text": "January",
+            "width": 63,
+            "height": 44,
+            "fontSize": 16.8
+          },
+          "overlapX": 29.84375,
+          "overlapY": 17.390625
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "March, 0 min",
+            "text": "M",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "2 Tue Ride Ride 1 h",
+            "text": "2Tue Ride Ride Ride 1 h Distance -- Time 1 h Climbing -- Speed -- Heart rate -- Power -- Load 43",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 29.828125,
+          "overlapY": 60
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "March, 0 min",
+            "text": "M",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "31 Sun Ride Ride 51 min",
+            "text": "31Sun Ride Ride Ride 51 min Distance -- Time 51 min Climbing -- Speed -- Heart rate -- Power -- Load 39",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 29.828125,
+          "overlapY": 60
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "March, 0 min",
+            "text": "M",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "30 Sat Ride Ride 2 h 23",
+            "text": "30Sat Ride Ride Ride 2 h 23 Distance -- Time 2 h 23 Climbing -- Speed -- Heart rate -- Power -- Load 105",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 29.828125,
+          "overlapY": 39.875
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "March, 0 min",
+            "text": "M",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "button",
+            "class": "link svelte-sdycj6",
+            "name": "February",
+            "text": "February",
+            "width": 69,
+            "height": 44,
+            "fontSize": 16.8
+          },
+          "overlapX": 21.328125,
+          "overlapY": 44
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "March, 0 min",
+            "text": "M",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "button",
+            "class": "link svelte-sdycj6",
+            "name": "January",
+            "text": "January",
+            "width": 63,
+            "height": 44,
+            "fontSize": 16.8
+          },
+          "overlapX": 15.328125,
+          "overlapY": 17.390625
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "April, 0 min",
+            "text": "A",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "2 Tue Ride Ride 1 h",
+            "text": "2Tue Ride Ride Ride 1 h Distance -- Time 1 h Climbing -- Speed -- Heart rate -- Power -- Load 43",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 29.84375,
+          "overlapY": 60
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "April, 0 min",
+            "text": "A",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "31 Sun Ride Ride 51 min",
+            "text": "31Sun Ride Ride Ride 51 min Distance -- Time 51 min Climbing -- Speed -- Heart rate -- Power -- Load 39",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 29.84375,
+          "overlapY": 60
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "April, 0 min",
+            "text": "A",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "30 Sat Ride Ride 2 h 23",
+            "text": "30Sat Ride Ride Ride 2 h 23 Distance -- Time 2 h 23 Climbing -- Speed -- Heart rate -- Power -- Load 105",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 29.84375,
+          "overlapY": 39.875
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "May, 0 min",
+            "text": "M",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "2 Tue Ride Ride 1 h",
+            "text": "2Tue Ride Ride Ride 1 h Distance -- Time 1 h Climbing -- Speed -- Heart rate -- Power -- Load 43",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 29.828125,
+          "overlapY": 60
+        },
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-1z0x2j7",
+            "name": "May, 0 min",
+            "text": "M",
+            "width": 29.8,
+            "height": 255.9,
+            "fontSize": 14
+          },
+          "b": {
+            "tag": "a",
+            "class": "row log svelte-k8tsfp",
+            "name": "31 Sun Ride Ride 51 min",
+            "text": "31Sun Ride Ride Ride 51 min Distance -- Time 51 min Climbing -- Speed -- Heart rate -- Power -- Load 39",
+            "width": 316,
+            "height": 60,
+            "fontSize": 16
+          },
+          "overlapX": 29.828125,
+          "overlapY": 60
+        }
+      ],
+      "nestedInteractive": [],
+      "focusableInAriaHidden": [],
+      "imagesWithoutAlt": [],
+      "headings": [
+        {
+          "level": 2,
+          "text": "Train",
+          "class": "svelte-185xwm9",
+          "visible": false
+        },
+        {
+          "level": 1,
+          "text": "Activities",
+          "class": "visually-hidden",
+          "visible": true
+        },
+        {
+          "level": 2,
+          "text": "February",
+          "class": "svelte-1rbklyj",
+          "visible": true
+        },
+        {
+          "level": 2,
+          "text": "January",
+          "class": "svelte-1rbklyj",
+          "visible": true
+        },
+        {
+          "level": 2,
+          "text": "December 2026",
+          "class": "svelte-1rbklyj",
+          "visible": true
+        },
+        {
+          "level": 2,
+          "text": "2027",
+          "class": "svelte-185xwm9",
+          "visible": true
+        }
+      ],
+      "canvases": [
+        {
+          "class": "svelte-1z0x2j7",
+          "role": null,
+          "label": null,
+          "labelledby": null,
+          "fallback": "",
+          "width": 358,
+          "height": 227.875
+        }
+      ],
+      "mainText": "Activities List 2424 activitiesMonth 1 hYear 20 h 37 2027 Numbers: 18 activities JFMAMJJASOND February 2Tue Ride Ride Ride 1 h Distance -- Time 1 h Climbing -- Speed -- Heart rate -- Power -- Load 43January 31Sun Ride Ride Ride 51 min Distance -- Time 51 min Climbing -- Speed -- Heart rate -- Power -- Load 3930Sat Ride Ride Ride 2 h 23 Distance -- Time 2 h 23 Climbing -- Speed -- Heart rate -- Power -- Load 10528Thu Ride Ride Ride 1 h 15 Distance -- Time 1 h 15 Climbing -- Speed -- Heart rate -- Power -- Load 7126Tue Ride Ride Ride 51 min Distance -- Time 51 min Climbing -- Speed -- Heart rate -- Power -- Load 3924Sun Ride Ride Ride 53 min Distance -- Time 53 min Climbing -- Speed -- Heart rate -- Power -- Load 3623Sat Ride Ride Ride 2 h 08 Distance -- Time 2 h 08 Climbing -- Speed -- Heart rate -- Power -- Load 9821Thu Ride Ride Ride 1 h 05 Distance -- Time 1 h 05 Climbing -- Speed -- H"
+    },
+    "console": {
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "label": "targeted-year-heatmap-cells",
+    "cells": {
+      "count": 365,
+      "minimumWidth": 4.140625,
+      "maximumWidth": 4.15625,
+      "minimumHeight": 4.140625,
+      "maximumHeight": 4.15625,
+      "under24": 365,
+      "under44": 365,
+      "examples": [
+        {
+          "day": "2027-01-01",
+          "width": 4.140625,
+          "height": 4.140625
+        },
+        {
+          "day": "2027-01-02",
+          "width": 4.140625,
+          "height": 4.140625
+        },
+        {
+          "day": "2027-01-03",
+          "width": 4.140625,
+          "height": 4.140625
+        },
+        {
+          "day": "2027-01-04",
+          "width": 4.140625,
+          "height": 4.140625
+        },
+        {
+          "day": "2027-01-05",
+          "width": 4.140625,
+          "height": 4.140625
+        }
+      ]
+    }
+  },
+  {
+    "label": "targeted-chat-blocked",
+    "route": "http://localhost:4173/chat",
+    "font": 16,
+    "ride": false,
+    "metrics": {
+      "url": "/chat",
+      "title": "Chat",
+      "scheme": "sage",
+      "rootFont": 16,
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "document": {
+        "horizontalOverflow": 0,
+        "verticalOverflow": 0,
+        "scrollWidth": 390,
+        "scrollHeight": 844
+      },
+      "main": {
+        "clientHeight": 787,
+        "scrollHeight": 787,
+        "verticalOverflow": 0,
+        "clientWidth": 390,
+        "scrollWidth": 390,
+        "horizontalOverflow": 0
+      },
+      "interactiveCount": 14,
+      "smallTargets": [],
+      "wcagSmallTargets": [],
+      "unnamed": [],
+      "placeholderOnly": [],
+      "smallText": [
+        {
+          "tag": "span",
+          "class": "",
+          "name": "Home",
+          "text": "Home",
+          "width": 33,
+          "height": 18.6,
+          "fontSize": 12
+        },
+        {
+          "tag": "span",
+          "class": "",
+          "name": "Coach",
+          "text": "Coach",
+          "width": 36,
+          "height": 18.6,
+          "fontSize": 12
+        },
+        {
+          "tag": "span",
+          "class": "",
+          "name": "Activities",
+          "text": "Activities",
+          "width": 54,
+          "height": 18.6,
+          "fontSize": 12
+        },
+        {
+          "tag": "span",
+          "class": "",
+          "name": "Athlete",
+          "text": "Athlete",
+          "width": 42,
+          "height": 18.6,
+          "fontSize": 12
+        }
+      ],
+      "clipped": [],
+      "overlaps": [
+        {
+          "a": {
+            "tag": "button",
+            "class": "svelte-9g2j90",
+            "name": "Train",
+            "text": "",
+            "width": 52,
+            "height": 52,
+            "fontSize": 16
+          },
+          "b": {
+            "tag": "button",
+            "class": "used fine svelte-jn3k6q",
+            "name": "Mistral gets this chat and the data it needs",
+            "text": "Mistral gets this chat and the data it needs",
+            "width": 350,
+            "height": 44,
+            "fontSize": 14
+          },
+          "overlapX": 52,
+          "overlapY": 4
+        }
+      ],
+      "nestedInteractive": [
+        {
+          "tag": "button",
+          "class": "svelte-jn3k6q",
+          "name": "What do I eat on a long ride?",
+          "text": "What do I eat on a long ride?",
+          "width": 350,
+          "height": 60,
+          "fontSize": 17
+        },
+        {
+          "tag": "button",
+          "class": "svelte-jn3k6q",
+          "name": "How often should I rest?",
+          "text": "How often should I rest?",
+          "width": 350,
+          "height": 60,
+          "fontSize": 17
+        }
+      ],
+      "focusableInAriaHidden": [],
+      "imagesWithoutAlt": [],
+      "headings": [
+        {
+          "level": 2,
+          "text": "Train",
+          "class": "svelte-185xwm9",
+          "visible": false
+        },
+        {
+          "level": 1,
+          "text": "Chat",
+          "class": "svelte-jn3k6q",
+          "visible": true
+        },
+        {
+          "level": 2,
+          "text": "What’s on your mind?",
+          "class": "svelte-jn3k6q",
+          "visible": true
+        },
+        {
+          "level": 2,
+          "text": "0 min",
+          "class": "total svelte-23dtxz",
+          "visible": false
+        },
+        {
+          "level": 2,
+          "text": "Talk about",
+          "class": "svelte-185xwm9",
+          "visible": false
+        },
+        {
+          "level": 2,
+          "text": "Earlier",
+          "class": "svelte-185xwm9",
+          "visible": false
+        },
+        {
+          "level": 2,
+          "text": "What was sent",
+          "class": "svelte-185xwm9",
+          "visible": false
+        },
+        {
+          "level": 2,
+          "text": "What goes to Mistral",
+          "class": "svelte-185xwm9",
+          "visible": false
+        },
+        {
+          "level": 2,
+          "text": "Connect Mistral",
+          "class": "svelte-185xwm9",
+          "visible": false
+        }
+      ],
+      "canvases": [],
+      "mainText": "Chat What’s on your mind? What do I eat on a long ride?How often should I rest? Connect Mistral to ask Connect Mistral gets this chat and the data it needs 0 min This week Mon Tue Wed Thu Fri Sat Sun Talk about Earlier What was sent What goes to Mistral Your key stays in this browser, is sent only to api.mistral.ai and is never backed up. A request holds your question, this chat and one attached item; the advisor may also read your plan, workouts, training totals and single activities, and what it reads is sent too, never a map. It can only suggest a change to your plan through audited tools: nothing is saved until you press the button. Your chats stay on this device and are part of a backup. Nothing else leaves this device, and no AI request runs during a ride. Not medical advice. Connect Mistral"
+    },
+    "console": {
+      "errors": [],
+      "warnings": []
+    }
+  },
+  {
+    "label": "targeted-chat-blocked-starters",
+    "styling": [
+      {
+        "text": "What do I eat on a long ride?",
+        "disabled": true,
+        "opacity": "1",
+        "color": "rgb(79, 93, 76)",
+        "cursor": "default",
+        "iconColor": "rgb(71, 102, 69)",
+        "height": 60
+      },
+      {
+        "text": "How often should I rest?",
+        "disabled": true,
+        "opacity": "1",
+        "color": "rgb(79, 93, 76)",
+        "cursor": "default",
+        "iconColor": "rgb(71, 102, 69)",
+        "height": 60
+      }
+    ]
+  }
+]

@@ -4,6 +4,7 @@
 The Climbs page: a map with every climb, and a list beside or under it.
 -->
 <script lang="ts" module>
+	import { phrase } from '$lib/ui/phrases';
 	import type { MapView } from '../../map/viewport';
 	import type { Find, SortKey } from './all-climbs';
 	import type { PanelSize } from './ClimbPanel.svelte';
@@ -340,7 +341,7 @@ The Climbs page: a map with every climb, and a list beside or under it.
 	<ClimbPanel {title} {line} {wide} bind:size bind:height={panelHeight}>
 		{#if error}
 			<div class="notice" role="alert">
-				<p>{error}</p>
+				<p>{phrase(error)}</p>
 				<button type="button" class="go" onclick={load}>{m.try_again}</button>
 			</div>
 		{:else if atlas?.catalogError}

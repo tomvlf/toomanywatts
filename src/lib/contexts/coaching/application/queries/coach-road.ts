@@ -3,7 +3,8 @@
  * @file Prepares the plan for the Coach page, which draws it as a road with a week at every bend.
  */
 
-import { EFFORT_NAMES } from '$lib/shared-kernel/effort';
+import { libraryName } from '$lib/shared-kernel/library-name';
+import { sessionTitle, sessionWords } from '$lib/shared-kernel/session-name';
 import type { ID } from '$lib/shared-kernel/types';
 import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import type {
@@ -18,10 +19,17 @@ import { dayKind, isLongSession, type SessionKind } from '../../domain/services/
 import { daysUntil } from './coach-summary';
 import { formatDate, hours } from '$lib/shared-kernel/format';
 import { shiftDay } from './plan-calendar';
+import { coachWords } from '../words';
 
 // The kind rule lives in the domain so the plan calendar can use it too; existing
 // readers keep importing it here.
 export { dayKind, isLongSession };
+
+/** A workout's title as it is shown; null when it is unknown. */
+function titleOf(titles: ReadonlyMap<ID, string | null>, id: ID): string | null {
+	const title = titles.get(id);
+	return title ? libraryName(id, title) : null;
+}
 
 /**
  * Pure read model for the Coach "Pull the road" page. Plan, decision and calendar in;
@@ -197,13 +205,13 @@ export type NextSession = Readonly<{
 	sport: SportId;
 }>;
 
-/** Kind label with the sport's label in lower case: "Hard ride", "Long run". */
+/** A session by its kind, in the active language: "Hard ride", "Sortie longue". */
 export function kindLabel(
 	kind: RoadDayKind,
 	sport: SportId,
 	sportLabel: (s: SportId) => string
 ): string {
-	return `${kind === 'long' ? 'Long' : EFFORT_NAMES[kind]} ${sportLabel(sport).toLowerCase()}`;
+	return sessionTitle(kind, sport, sportLabel(sport));
 }
 
 /** Build the road overview from a plan, decision, activities and the day's sessions. */
@@ -261,7 +269,7 @@ export function buildRoadOverview(input: {
 					load,
 					intensity: hardest.intensity,
 					status: hardest.status,
-					title: titles.get(hardest.workoutId) ?? null,
+					title: titleOf(titles, hardest.workoutId),
 					recordingId: done?.completedBy?.recordingId ?? null
 				};
 			}
@@ -381,33 +389,36 @@ function buildCard(input: {
 	sportLabel: (s: SportId) => string;
 }): RoadCard {
 	const { plan, decision, weeks, today, titles, sportLabel } = input;
+	const words = coachWords();
 	const goalDate = plan.goal.date;
 	const firstDay = weeks[0]?.startDate;
 	const next = findNextSession(weeks, today);
 	/** A session in words: "hard ride, 1 h". */
 	const named = (kind: RoadDayKind, sport: SportId, minutes: number) =>
-		`${kindLabel(kind, sport, sportLabel).toLowerCase()}, ${hours(minutes)}`;
+		`${sessionWords(kind, sport, sportLabel(sport))}, ${hours(minutes)}`;
 	const nextLine = next && `${next.when}, ${named(next.kind, next.sport, next.minutes)}`;
-	const thenLine = `Next: ${nextLine ?? `${plan.goal.name}, ${formatDate(goalDate, 'weekdayDayLong')}`}`;
+	const thenLine = words.next_up(
+		nextLine ?? `${plan.goal.name}, ${formatDate(goalDate, 'weekdayDayLong')}`
+	);
 
 	if (firstDay && today < firstDay) {
 		const days = daysUntil(firstDay, today);
 		return {
 			state: 'not-started',
-			title: days === 1 ? 'Starts tomorrow' : `Starts in ${days} days`,
+			title: words.starts_in(days),
 			big: '',
-			sub: nextLine ? `First: ${nextLine}` : '',
+			sub: nextLine ? words.first_up(nextLine) : '',
 			...NO_TARGET
 		};
 	}
 	if (today === goalDate && !decision.session)
-		return { state: 'goal-day', title: 'Goal day', big: '', sub: plan.goal.name, ...NO_TARGET };
+		return { state: 'goal-day', title: words.goal_day, big: '', sub: plan.goal.name, ...NO_TARGET };
 	if (today > goalDate)
 		return {
 			state: 'over',
-			title: 'Season done',
+			title: words.season_done,
 			big: '',
-			sub: `Goal was ${formatDate(goalDate, 'weekdayDayLong')}`,
+			sub: words.goal_was(formatDate(goalDate, 'weekdayDayLong')),
 			...NO_TARGET,
 			button: 'new-goal'
 		};
@@ -421,7 +432,7 @@ function buildCard(input: {
 			state: 'ride',
 			title: kindLabel(kind, sportId(offered.sport), sportLabel),
 			big: hours(offered.minutes),
-			sub: titles.get(offered.workoutId) ?? '--',
+			sub: titleOf(titles, offered.workoutId) ?? '--',
 			...NO_TARGET,
 			button: 'start',
 			sessionId: offered.id
@@ -429,11 +440,12 @@ function buildCard(input: {
 	}
 
 	const session = weeks.flatMap((week) => week.days).find((day) => day.today)?.session;
-	if (!session) return { state: 'rest', title: 'Rest day', big: '', sub: thenLine, ...NO_TARGET };
+	if (!session)
+		return { state: 'rest', title: words.rest_day, big: '', sub: thenLine, ...NO_TARGET };
 	if (session.recordingId || session.status === 'completed')
 		return {
 			state: 'done',
-			title: `${sportLabel(session.sport)} done`,
+			title: words.sport_done(session.sport, sportLabel(session.sport)),
 			big: hours(session.done),
 			sub: thenLine,
 			...NO_TARGET,
@@ -443,9 +455,9 @@ function buildCard(input: {
 		};
 	return {
 		state: 'held',
-		title: 'Not today',
+		title: words.not_today,
 		big: '',
-		sub: `Planned: ${named(session.kind, session.sport, session.minutes)}`,
+		sub: words.planned_was(named(session.kind, session.sport, session.minutes)),
 		...NO_TARGET,
 		button: 'open',
 		workoutId: session.workoutId
@@ -464,7 +476,7 @@ function findNextSession(weeks: readonly RoadWeek[], today: string): NextSession
 		date: next.date,
 		when:
 			days === 1
-				? 'tomorrow'
+				? coachWords().tomorrow
 				: days <= 6
 					? formatDate(next.date, 'weekday')
 					: formatDate(next.date, 'weekdayDayLong'),

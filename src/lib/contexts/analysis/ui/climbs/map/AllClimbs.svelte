@@ -66,8 +66,8 @@
 			</p>
 		{/if}
 		<footer>
-			Climb data © OpenStreetMap contributors (ODbL); CycleTrip, CC BY 4.0. Heights: Copernicus
-			EU-DEM.
+			{m.climb_data}
+			{m.climb_heights}
 		</footer>
 	</div>
 </Sheet>

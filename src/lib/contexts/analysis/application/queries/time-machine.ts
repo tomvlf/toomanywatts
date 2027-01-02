@@ -4,6 +4,7 @@
  * the last year, in fitness, best efforts and estimated times.
  */
 
+import { getLocale, type Locale } from '$lib/shared-kernel/locale';
 import { speedFromPower } from '$lib/shared-kernel/road-model';
 import { rowingSpeed } from '$lib/shared-kernel/rowing';
 import {
@@ -522,9 +523,31 @@ const PLACES: Readonly<Record<SportId, readonly Place[]>> = {
 	]
 };
 
+/** The places with another name in French and Dutch. */
+const PLACE_NAMES: Partial<Record<Locale, Readonly<Record<string, string>>>> = {
+	fr: {
+		flat: '40 km de plat',
+		halfway: 'Semi-marathon',
+		swim1500: '1 500 m',
+		row2000: '2 000 m',
+		rowhalf: 'Semi-marathon'
+	},
+	nl: {
+		flat: '40 km vlak',
+		halfway: 'Halve marathon',
+		swim1500: '1.500 m',
+		row2000: '2.000 m',
+		rowhalf: 'Halve marathon'
+	}
+};
+
 /** The roads of a sport; none for a sport nobody chose roads for. */
-export const placesFor = (sport: SportId): readonly Place[] =>
-	Object.hasOwn(PLACES, sport) ? PLACES[sport]! : [];
+export const placesFor = (sport: SportId): readonly Place[] => {
+	const names = PLACE_NAMES[getLocale()];
+	return (Object.hasOwn(PLACES, sport) ? PLACES[sport]! : []).map((place) =>
+		names?.[place.id] ? { ...place, name: names[place.id]! } : place
+	);
+};
 
 /**
  * Whether the athlete's weight changes the times of a sport: only on the bike. A run goes by its

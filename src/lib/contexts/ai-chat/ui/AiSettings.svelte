@@ -4,6 +4,7 @@
 The settings of the chat: the key and the model.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDate } from '$lib/shared-kernel/format';
 	import { settled, type Result } from '$lib/shared-kernel/types';
 	import { DEFAULT_AI_MODEL, type AiConnection } from '../application/dto';
@@ -203,7 +204,7 @@ The settings of the chat: the key and the model.
 		</form>
 	{/if}
 	<p role="status">{status}</p>
-	<p role="alert">{error}</p>
+	<p role="alert">{phrase(error)}</p>
 </div>
 
 <style>

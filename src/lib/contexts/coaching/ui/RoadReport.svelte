@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import type { RoadCheck, RoadReport } from '../application/queries/road-report';
 	import { messages } from './messages';
@@ -61,7 +62,7 @@
 						<span class="name">{check.name}</span>
 						<span class="state">{WORD[check.state]}</span>
 						{#if check.rule}
-							<p>{check.rule.explanation} <code>{check.rule.id}</code></p>
+							<p>{phrase(check.rule.explanation)} <code>{check.rule.id}</code></p>
 						{/if}
 					</div>
 				</li>

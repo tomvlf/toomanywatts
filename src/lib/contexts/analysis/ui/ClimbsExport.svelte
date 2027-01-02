@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { messages } from './messages';
 
@@ -63,7 +64,7 @@
 		{exporting ? m.exporting : m.export_csv}
 	</button>
 	<p role="status">{done}</p>
-	<p role="alert">{error}</p>
+	<p role="alert">{phrase(error)}</p>
 </section>
 
 <style>

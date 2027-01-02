@@ -37,11 +37,7 @@ The search panel of the library.
 	/** The active language's words; the layout re-mounts this page on a switch. */
 	const m = messages();
 	/** Examples to start from; a sport without its own starts from an empty field. */
-	// These are queries in the search's own words (domain/services/search.ts), not UI copy.
-	const TRY: Readonly<Record<string, readonly string[]>> = {
-		ride: ['1 hour easy', '3x12', '30/30', '45 min vo2', 'over-unders'],
-		run: ['easy', 'long run', 'intervals', 'under 40 min']
-	};
+	const examples = $derived(m.search_examples[sport] ?? []);
 	/** How many rows are added at a time; long lists make a phone slow. */
 	const PAGE = 24;
 
@@ -107,7 +103,7 @@ The search panel of the library.
 		<input
 			bind:this={field}
 			type="search"
-			placeholder="1 hour easy"
+			placeholder={m.search_examples.ride![0]}
 			aria-label={m.search_workouts}
 			autocomplete="off"
 			autocapitalize="off"
@@ -139,7 +135,7 @@ The search panel of the library.
 				<s><span class="visually-hidden">{m.not_used}</span>{word}</s>
 			{/each}
 		{:else}
-			{#each TRY[sport] ?? [] as example (example)}
+			{#each examples as example (example)}
 				<button type="button" onclick={() => ask(example)}>{example}</button>
 			{/each}
 		{/if}

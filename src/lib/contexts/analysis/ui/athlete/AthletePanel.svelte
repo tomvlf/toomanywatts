@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { resolve } from '$app/paths';
 	// The Athlete page "Your body" (docs/prototypes/time-machine/a1-your-body.html): what the
 	// athlete's body can do today and nothing about the past. The picture stands first with the
@@ -248,10 +249,10 @@
 			/>
 		</div>
 		<div class="panel">
-			{#if form && !form.ok}<p role="alert">{form.error}</p>{/if}
-			{#if limits && !limits.ok}<p role="alert">{limits.error}</p>{/if}
-			{#if overview && !overview.ok}<p role="alert">{overview.error}</p>{/if}
-			{#if weight && !weight.ok}<p role="alert">{weight.error}</p>{/if}
+			{#if form && !form.ok}<p role="alert">{phrase(form.error)}</p>{/if}
+			{#if limits && !limits.ok}<p role="alert">{phrase(limits.error)}</p>{/if}
+			{#if overview && !overview.ok}<p role="alert">{phrase(overview.error)}</p>{/if}
+			{#if weight && !weight.ok}<p role="alert">{phrase(weight.error)}</p>{/if}
 			<ZonesBoth {sport} {zones} {usesHr} />
 		</div>
 	</div>

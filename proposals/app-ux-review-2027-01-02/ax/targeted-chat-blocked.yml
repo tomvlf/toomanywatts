@@ -1,0 +1,32 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Main":
+  - list:
+    - listitem:
+      - link "Home":
+        - /url: /
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - button "Train"
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+- main:
+  - link "Back":
+    - /url: /coach
+  - heading "Chat" [level=1]
+  - button "Earlier chats"
+  - button "New chat"
+  - region "This chat":
+    - heading "What’s on your mind?" [level=2]
+    - button "What do I eat on a long ride?" [disabled]
+    - button "How often should I rest?" [disabled]
+  - status
+  - text: Connect Mistral to ask
+  - button "Connect"
+  - button "Mistral gets this chat and the data it needs"

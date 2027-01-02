@@ -5,6 +5,7 @@ Asks since when every session is in the app. Only then does a day without an act
 rest.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDate } from '$lib/shared-kernel/format';
 	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { RecordingCoverage } from '../application/dto';
@@ -93,7 +94,7 @@ rest.
 			{/if}
 		</div>
 	</form>
-	{#if errorMessage}<p class="feedback" role="alert">{errorMessage}</p>{/if}
+	{#if errorMessage}<p class="feedback" role="alert">{phrase(errorMessage)}</p>{/if}
 	{#if successMessage}<p class="feedback" role="status" aria-live="polite">{successMessage}</p>{/if}
 </section>
 

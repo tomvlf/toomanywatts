@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { settled, type Result } from '$lib/shared-kernel/types';
 	import { resetToken } from '../application/dto';
 	import { messages } from './messages';
@@ -46,7 +47,7 @@
 		</label>
 		<button type="submit" disabled={busy}>{busy ? m.resetting : m.reset_plan}</button>
 	</form>
-	{#if error}<p role="alert">{error}</p>{/if}
+	{#if error}<p role="alert">{phrase(error)}</p>{/if}
 </section>
 
 <style>

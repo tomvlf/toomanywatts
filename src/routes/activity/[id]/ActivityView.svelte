@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { application, integrations, selectedSport } from '$lib/composition';
@@ -28,7 +29,7 @@
 	import UploadToIntervals from '$lib/contexts/integrations/ui/UploadToIntervals.svelte';
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import { COURSE_KINDS, type CourseSource } from '$lib/contexts/riding/application/dto';
-	import { getSport, sportId, sportName } from '$lib/shared-kernel/sports';
+	import { getSport, hasNoun, sportId, sportName, sportNoun } from '$lib/shared-kernel/sports';
 	import { messages } from '$lib/contexts/analysis/ui/messages';
 	import { loadLand } from '../route-picture';
 	import { startAgain } from '../../start-road';
@@ -54,6 +55,12 @@
 				? sportName(record.sport, record.sport)
 				: m.activity
 	);
+
+	/** "ride", "run": the word for one of them; null for a sport without a word of its own. */
+	const noun = $derived.by(() => {
+		const sport = detail.sport?.id ?? record.sport;
+		return sport && hasNoun(sport) ? sportNoun(sport, sportLabel) : null;
+	});
 
 	/** The samples and the route; null while they are read. */
 	let picture = $state.raw<ActivityPicture | null>(null);
@@ -241,7 +248,7 @@
 	older={neighbour(detail.older)}
 	newer={neighbour(detail.newer)}
 	headline={headline(detail, totals, measured)}
-	activity={sportLabel.toLowerCase()}
+	activity={noun}
 	{pace}
 	series={picture?.series ?? null}
 	plane={picture?.plane ?? null}
@@ -279,7 +286,7 @@
 	{#snippet notices()}
 		{#if job?.state === 'failed'}
 			<p role="alert">
-				{m.couldnt_analyze(job.error ?? m.no_reason_recorded)}
+				{phrase(m.couldnt_analyze(job.error ?? m.no_reason_recorded))}
 				{m.retry_in}
 				<a href={resolve('/settings#analysis')}>{m.settings}</a>.
 			</p>
@@ -287,7 +294,7 @@
 			<p role="status">{m.analyzing}</p>
 		{/if}
 		{#each [failure, weekFailure, ...(picture?.problems ?? [])].filter(Boolean) as problem (problem)}
-			<p role="alert">{problem}</p>
+			<p role="alert">{phrase(problem)}</p>
 		{/each}
 	{/snippet}
 	{#snippet rating()}
@@ -330,7 +337,7 @@
 				{#await import('./ActivityTables.svelte') then { default: ActivityTables }}
 					<ActivityTables {detail} picture={picture!} />
 				{:catch error}
-					<p role="alert">{m.couldnt_load_charts(String(error))}</p>
+					<p role="alert">{phrase(m.couldnt_load_charts(String(error)))}</p>
 				{/await}
 			</SheetDialog>
 		{/if}
@@ -344,7 +351,7 @@
 <Sheet title={m.delete_activity} bind:open={confirmingDelete}>
 	<p>{m.delete_this_activity}</p>
 	<p>{m.coach_recalculate}</p>
-	{#if deleteFailure}<p role="alert">{deleteFailure}</p>{/if}
+	{#if deleteFailure}<p role="alert">{phrase(deleteFailure)}</p>{/if}
 	<div class="confirm">
 		<button type="button" class="go danger" disabled={deleting} onclick={removeActivity}>
 			{deleting ? m.deleting : m.delete_activity}

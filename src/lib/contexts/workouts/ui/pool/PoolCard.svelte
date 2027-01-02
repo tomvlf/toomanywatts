@@ -5,6 +5,7 @@ The card to read at the pool: the whole swim in large letters, one lane for ever
 nothing; it remembers where you are.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { tick } from 'svelte';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import type { HomePerson } from '$lib/ui/art/home.js';
@@ -95,7 +96,7 @@ nothing; it remembers where you are.
 			</svg>
 		</button>
 	</header>
-	{#if problem}<p role="alert">{problem}</p>{/if}
+	{#if problem}<p role="alert">{phrase(problem)}</p>{/if}
 	<ol>
 		{#each lanes as lane, at (at)}
 			<PoolLane {lane} {at} {now} {who} {art} {onpick} />

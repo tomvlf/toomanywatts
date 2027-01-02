@@ -72,6 +72,10 @@ export const fr: Messages = {
 	},
 
 	library_title: 'Bibliothèque',
+	search_examples: {
+		ride: ['1 heure facile', '3x12', '30/30', '45 min vo2', 'over-unders'],
+		run: ['facile', 'course longue', 'intervalles', 'moins de 40 min']
+	},
 	search: 'Rechercher',
 	yours: 'Les vôtres',
 	create_workout: 'Créer une séance',

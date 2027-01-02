@@ -4,6 +4,7 @@
 The field for the weight of the bike in Settings.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { untrack } from 'svelte';
 	import type { Result } from '$lib/shared-kernel/types';
 	import { messages } from './messages';
@@ -62,7 +63,7 @@ The field for the weight of the bike in Settings.
 	<p id="bike-weight-help" class="help">3–30 kg</p>
 	<button type="submit">{m.save}</button>
 	<p role="status">{status}</p>
-	<p role="alert">{error}</p>
+	<p role="alert">{phrase(error)}</p>
 </form>
 
 <style>

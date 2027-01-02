@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -452,7 +453,7 @@
 
 {#if !view}<h1 class="visually-hidden">{m.day_today}</h1>{/if}
 {#if loading}<p class="visually-hidden" role="status">{m.loading}</p>{/if}
-{#if alerts}<p class="alert" role="alert">{alerts}</p>{/if}
+{#if alerts}<p class="alert" role="alert">{phrase(alerts)}</p>{/if}
 
 <HomeFrame>
 	{#snippet picture(foot, wide, reportWords)}

@@ -4,6 +4,7 @@
 The panel of Settings with the recovery copies.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { settled } from '$lib/shared-kernel/types';
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import { onMount, tick } from 'svelte';
@@ -141,7 +142,7 @@ The panel of Settings with the recovery copies.
 		{m.create}
 	</button>
 	<p role="status">{status}</p>
-	{#if error}<p role="alert">{error}</p>{/if}
+	{#if error}<p role="alert">{phrase(error)}</p>{/if}
 	{#if snapshots?.length}
 		<ul>
 			{#each snapshots as snapshot (snapshot.id)}

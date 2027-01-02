@@ -30,7 +30,7 @@ const BAR_KIND: Readonly<Record<string, string>> = {
 const RULE_WORDS: Readonly<Record<string, string>> = {
 	'hard-spacing': 'Twee zware dagen op rij',
 	'taper-integrity': 'Zwaar werk dicht bij het doel',
-	'recovery-week': 'Dit is een herstelsweek',
+	'recovery-week': 'Dit is een herstelweek',
 	'session-spike-cap': 'Langer dan je gewend bent',
 	'ramp-rate': 'Een grote week'
 };
@@ -126,7 +126,7 @@ export const nl: Messages = {
 	goal_row_2000_name: '2.000\u00a0m roeien',
 	goal_row_2000_size: 'Wedstrijd',
 	goal_head_race_name: 'Head-race',
-	goal_head_race_size: '6 km rivier',
+	goal_head_race_size: '6 km op de rivier',
 	goal_row_half_name: 'Halve marathon roeien',
 	goal_row_half_size: '21 km',
 

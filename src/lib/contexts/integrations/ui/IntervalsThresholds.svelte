@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDate } from '$lib/shared-kernel/format';
 	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { ThresholdChange, ThresholdImport } from '../application/dto';
@@ -47,9 +48,10 @@
 	</button>
 	{#if !online}<p>{m.offline}</p>{/if}
 	<p role="status">
-		{#if outcome}{line(m.label_ftp, 'W', outcome.ftp)} {line(m.label_weight, 'kg', outcome.weight)}{/if}
+		{#if outcome}{line(m.label_ftp, 'W', outcome.ftp)}
+			{line(m.label_weight, 'kg', outcome.weight)}{/if}
 	</p>
-	<p role="alert">{error}</p>
+	<p role="alert">{phrase(error)}</p>
 </section>
 
 <style>

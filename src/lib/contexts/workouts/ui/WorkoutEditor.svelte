@@ -4,6 +4,7 @@
 The page on which the athlete makes a workout.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -228,7 +229,7 @@ The page on which the athlete makes a workout.
 					{/if}
 				</fieldset>
 			{/each}
-			{#if error}<p role="alert">{error}</p>{/if}
+			{#if error}<p role="alert">{phrase(error)}</p>{/if}
 			<div class="actions">
 				<button
 					type="button"

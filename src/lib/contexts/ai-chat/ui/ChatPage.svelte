@@ -4,6 +4,7 @@
 The chat page.
 -->
 <script lang="ts" module>
+	import { phrase } from '$lib/ui/phrases';
 	/** Why there is no box to type in; null when there is. */
 	export type Blocked = 'connect' | 'offline' | 'riding' | null;
 	/** A question to start with, about something of the athlete or about nothing in particular. */
@@ -110,13 +111,13 @@ The chat page.
 	/** What the app is doing for the answer, in words. */
 	const reading = (turn: Turn<P>) => {
 		const now = turn.used.at(-1);
-		return now ? m.reading_name(small(now.name)) : m.thinking;
+		return now ? m.reading_name(small(phrase(now.name))) : m.thinking;
 	};
 	/** What was used for the answer, in one line. */
 	function usedLine(used: readonly Sent[]): string {
 		const names = [...new Set(used.map((item) => item.name))];
 		if (!names.length) return m.what_was_sent;
-		return m.used_line(small(names[0]!), names.length - 1);
+		return m.used_line(small(phrase(names[0]!)), names.length - 1);
 	}
 
 	/** To the end, but never past the question: an answer is read from its first line. */
@@ -224,7 +225,7 @@ The chat page.
 					: m.not_changed_period}
 		</p>
 	{/if}
-	{#if turn.changeError}<p class="bad" role="alert">{turn.changeError}</p>{/if}
+	{#if turn.changeError}<p class="bad" role="alert">{phrase(turn.changeError)}</p>{/if}
 	{#each paragraphs as paragraph, index (index)}<p>{paragraph}</p>{/each}
 {/snippet}
 
@@ -268,7 +269,7 @@ The chat page.
 						{#if turn.phase === 'stopped'}<p class="muted">{m.stopped}</p>{/if}
 						{#if turn.phase === 'failed'}
 							<div class="oops">
-								<p role="alert">{turn.error}</p>
+								<p role="alert">{phrase(turn.error)}</p>
 								{#if turn === last && !session.busy}
 									<button type="button" class="go quiet" onclick={() => void session.retry()}>
 										{m.try_again}
@@ -295,7 +296,7 @@ The chat page.
 		<p class="visually-hidden" role="status" data-answer>{status}</p>
 
 		<footer>
-			{#if session.storageError}<p class="bad" role="alert">{session.storageError}</p>{/if}
+			{#if session.storageError}<p class="bad" role="alert">{phrase(session.storageError)}</p>{/if}
 			{#if chips.length && !blocked}
 				<div class="chips">
 					{#each chips as chip (chip.text)}
@@ -433,7 +434,7 @@ The chat page.
 	{:else if chats}
 		<p>{m.no_chats_yet}</p>
 	{/if}
-	{#if session.storageError}<p role="alert">{session.storageError}</p>{/if}
+	{#if session.storageError}<p role="alert">{phrase(session.storageError)}</p>{/if}
 </Sheet>
 
 <Sheet
@@ -454,8 +455,8 @@ The chat page.
 			{/if}
 			{#each sentOf.used as item, index (index)}
 				<div>
-					<dt>{item.name}</dt>
-					<dd>{item.detail ?? ''}</dd>
+					<dt>{phrase(item.name)}</dt>
+					<dd>{phrase(item.detail ?? '')}</dd>
 				</div>
 			{/each}
 		</dl>

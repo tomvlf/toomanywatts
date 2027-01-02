@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatNumber } from '$lib/shared-kernel/format';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import { resolve } from '$app/paths';
@@ -67,7 +68,7 @@
 	{#if detail === null}
 		<p role="status">{m.loading_named_climb}</p>
 	{:else if !detail.ok}
-		<p role="alert">{detail.error}</p>
+		<p role="alert">{phrase(detail.error)}</p>
 	{:else if !detail.value}
 		<p role="alert">{m.not_found}</p>
 	{:else}
@@ -125,7 +126,7 @@
 		</section>
 		{#if !detail.value.catalog.own}
 			<p class="attribution">
-				Climb data © OpenStreetMap contributors (ODbL); CycleTrip, CC BY 4.0.
+				{m.climb_data}
 			</p>
 		{/if}
 	{/if}

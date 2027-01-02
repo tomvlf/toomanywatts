@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Sheet from '$lib/ui/Sheet.svelte';
@@ -68,7 +69,7 @@
 
 <Sheet title={m.pages.train} bind:open>
 	{#if today && !today.ok}
-		<p role="alert">{m.train_read_fail(today.error)}</p>
+		<p role="alert">{phrase(m.train_read_fail(today.error))}</p>
 	{/if}
 	<ul>
 		{#if today === null}

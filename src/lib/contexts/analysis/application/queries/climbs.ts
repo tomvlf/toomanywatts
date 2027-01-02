@@ -3,6 +3,7 @@
  * @file Lists climbs, gives them a name and compares the times the athlete rode them.
  */
 
+import { getLocale, type Locale } from '$lib/shared-kernel/locale';
 import { err, ok, type ID, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
 import { extent } from '$lib/shared-kernel/arrays';
@@ -202,9 +203,12 @@ function climbPositions(rows: readonly ClimbOutline[]): ReadonlyMap<ID, number> 
 	return positions;
 }
 
+/** The word a climb without a name gets, before its number. */
+const CLIMB: Record<Locale, string> = { en: 'Climb', fr: 'Ascension', nl: 'Klim' };
+
 /** Auto-name a climb from its position when no catalog pass overlaps it. */
 const climbName = (climb: ClimbOutline, positions: ReadonlyMap<ID, number>): string =>
-	`Climb ${positions.get(climb.id) ?? 1}`;
+	`${CLIMB[getLocale()]} ${positions.get(climb.id) ?? 1}`;
 
 /** A named pass over a detected climb, and how well it fits: 1 when they are the same stretch. */
 type NamedPass = Readonly<{ attempt: StoredNamedClimbAttempt; fit: number }>;

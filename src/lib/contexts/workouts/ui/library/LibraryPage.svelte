@@ -4,6 +4,8 @@
 The library page: choose a sport, a length and an effort, and get one fitting workout.
 -->
 <script lang="ts">
+	import { libraryName } from '$lib/shared-kernel/library-name';
+	import { phrase } from '$lib/ui/phrases';
 	import { hours } from '$lib/shared-kernel/format';
 	import './library.css';
 	import { onMount } from 'svelte';
@@ -91,7 +93,8 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 	function another() {
 		turn++;
 		const next = picks[turn % picks.length];
-		if (next) said = `${next.name}, ${effortLabel(next)}, ${hours(next.minutes)}`;
+		if (next)
+			said = `${libraryName(next.id, next.name)}, ${effortLabel(next)}, ${hours(next.minutes)}`;
 	}
 
 	/** Open the ride screen with this workout. */
@@ -170,14 +173,14 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 					<a
 						class="hero"
 						href={resolve('/workout/[id]', { id: current.id })}
-						aria-label="{current.name}, {effortLabel(current)}, {hours(
+						aria-label="{libraryName(current.id, current.name)}, {effortLabel(current)}, {hours(
 							current.minutes
 						)}, {current.load ?? '--'} {m.load.toLowerCase()}"
 					>
 						<span class="shape">
 							<EffortShape blocks={blocksOf(current)} width={600} height={120} gap={2} />
 						</span>
-						<b>{current.name}</b>
+						<b>{libraryName(current.id, current.name)}</b>
 						<em>{hours(current.minutes)}</em>
 						<small>{effortLabel(current)}</small>
 						<small>{current.load ?? '--'} {m.load.toLowerCase()}</small>
@@ -205,7 +208,7 @@ The library page: choose a sport, a length and an effort, and get one fitting wo
 		<div class="missing">
 			<header class="top">{@render tools()}</header>
 			{#if result && !result.ok}
-				<p class="note" role="alert">{result.error}</p>
+				<p class="note" role="alert">{phrase(result.error)}</p>
 			{:else}
 				<p class="note" role="status">{m.library_not_on_device}</p>
 			{/if}

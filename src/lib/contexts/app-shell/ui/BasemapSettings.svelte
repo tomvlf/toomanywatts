@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { BasemapChoice, BasemapDto } from '../application/dto';
 	import { messages } from './messages';
@@ -47,7 +48,9 @@
 
 <section aria-labelledby="basemap-heading">
 	<h2 id="basemap-heading">{m.basemap_title}</h2>
-	<p id="basemap-disclosure">{m.basemap_disclosure_a}<strong>tile.openstreetmap.org</strong>{m.basemap_disclosure_b}</p>
+	<p id="basemap-disclosure">
+		{m.basemap_disclosure_a}<strong>tile.openstreetmap.org</strong>{m.basemap_disclosure_b}
+	</p>
 	<label>
 		<input
 			type="checkbox"
@@ -59,7 +62,7 @@
 		{m.basemap_toggle}
 	</label>
 	<p role="status">{on ? m.basemap_on : m.basemap_off}</p>
-	<p role="alert">{error}</p>
+	<p role="alert">{phrase(error)}</p>
 </section>
 
 <style>

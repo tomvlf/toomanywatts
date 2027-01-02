@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import { settled, type Result } from '$lib/shared-kernel/types';
 	import { messages } from './messages';
@@ -47,7 +48,13 @@
 
 <div class="line">
 	<p>Intervals.icu, {when}</p>
-	<button type="button" class="round" aria-label={m.refresh} onclick={run} disabled={busy || !online}>
+	<button
+		type="button"
+		class="round"
+		aria-label={m.refresh}
+		onclick={run}
+		disabled={busy || !online}
+	>
 		<svg
 			width="20"
 			height="20"
@@ -63,7 +70,7 @@
 			<path d="M20.5 4.5V10H15" />
 		</svg>
 	</button>
-	{#if error}<p role="alert">{error}</p>{/if}
+	{#if error}<p role="alert">{phrase(error)}</p>{/if}
 </div>
 
 <style>

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	// The Time machine "Sunny side": you today against you on any day of the last year, in numbers,
 	// on a known climb or race, in the power or pace you hold for any time, and in two bottles. The picture
 	// stands first with the answer in words; the panel under it on a phone and to its right on a
@@ -370,7 +371,7 @@
 	{#if result === null}
 		<p class="state" role="status">{m.loading}</p>
 	{:else if !result.ok}
-		<p class="state" role="alert">{result.error}</p>
+		<p class="state" role="alert">{phrase(result.error)}</p>
 	{:else if !data || !past || !quick}
 		{#if width > 0 && height > 0}
 			<Drawing

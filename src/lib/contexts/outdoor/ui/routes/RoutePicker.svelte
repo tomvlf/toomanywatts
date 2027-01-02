@@ -5,6 +5,7 @@ The athlete's routes as a short list to choose one from, with a way to add a GPX
 heights is left out: nobody can tell how long it takes.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { onMount } from 'svelte';
 	import { outdoor } from '$lib/composition';
 	import { formatKm } from '$lib/shared-kernel/format';
@@ -74,7 +75,7 @@ heights is left out: nobody can tell how long it takes.
 {/snippet}
 
 <div class="picker" aria-busy={!routes && !problem}>
-	{#if problem}<p role="alert">{problem}</p>{/if}
+	{#if problem}<p role="alert">{phrase(problem)}</p>{/if}
 	{#if routes?.length}
 		<ul aria-label={m.your_routes}>
 			{#each routes as route (route.id)}

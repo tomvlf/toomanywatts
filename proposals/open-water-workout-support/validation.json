@@ -1,0 +1,20 @@
+{
+  "ok": true,
+  "statusOk": true,
+  "requiredCopy": true,
+  "headMatchesBase": true,
+  "fullFileRefs": 37,
+  "citedFiles": 30,
+  "proposedPaths": [
+    "src/routes/open-water/[id]/+page.svelte"
+  ],
+  "missingExisting": [],
+  "invalidLineRefs": [],
+  "externalLinks": 1,
+  "relativeLinks": 0,
+  "brokenLinks": [],
+  "gitStatusEntries": 1,
+  "outsideProposal": [],
+  "cjk": false,
+  "meaning": "Proposal hygiene only; not workout, coaching, browser or safety approval."
+}

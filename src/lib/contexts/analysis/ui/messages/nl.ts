@@ -137,6 +137,19 @@ export const nl: Messages = {
 	},
 
 	activities: 'Activiteiten',
+	climb_data: 'Klimmen © OpenStreetMap-bijdragers (ODbL); CycleTrip, CC BY 4.0.',
+	climb_heights: 'Hoogtes: Copernicus EU-DEM.',
+	band_names: {
+		'Recovery and endurance': 'Herstel en duur',
+		'Active recovery': 'Actief herstel',
+		Endurance: 'Duur',
+		Threshold: 'Drempel',
+		'VO2max and above': 'VO2 max en hoger',
+		VO2max: 'VO2 max',
+		'Anaerobic capacity': 'Anaerobe capaciteit',
+		Neuromuscular: 'Neuromusculair'
+	},
+	at: 'op',
 	activity: 'Activiteit',
 	no_activities: 'Geen activiteiten',
 	no_activities_period: 'Geen activiteiten in deze periode.',
@@ -540,7 +553,7 @@ export const nl: Messages = {
 	/** Map key, activity sheet and wellness check-in words. */
 	gradient: 'Helling',
 	scope_from: (x) => `Vanaf ${x}`,
-	whole_activity: (activity) => `Hele ${activity}`,
+	whole_activity: (activity) => `Hele ${activity ?? 'activiteit'}`,
 	slide_along: (channel, activity) => `${channel}; schuif om de ${activity} te volgen`,
 	slide_through: (channel, activity) => `${channel}; schuif om door de ${activity} te gaan`,
 	map_of: (title) => `Kaart van ${title}`,

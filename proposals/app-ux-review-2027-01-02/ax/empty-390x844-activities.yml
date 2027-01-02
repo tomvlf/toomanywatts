@@ -1,0 +1,42 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Main":
+  - list:
+    - listitem:
+      - link "Home":
+        - /url: /
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - button "Train"
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+- navigation "Activities pages":
+  - list:
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Climbs":
+        - /url: /climbs
+    - listitem:
+      - link "Heatmap":
+        - /url: /heatmap
+- main:
+  - heading "Activities" [level=1]
+  - paragraph: Your first activity goes here
+  - list:
+    - listitem:
+      - link "Record one":
+        - /url: /player
+    - listitem:
+      - link "Import files":
+        - /url: /settings#import
+    - listitem:
+      - link "Connect Intervals.icu":
+        - /url: /settings#intervals

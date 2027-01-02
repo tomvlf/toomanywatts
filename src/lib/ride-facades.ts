@@ -4,6 +4,7 @@
  * presses, plus the reads the start form needs for them (workout plan, courses, weight).
  */
 import { application, outdoor as outdoorApp } from './composition';
+import { getLocale, type Locale } from './shared-kernel/locale';
 import { err, ok, type Result } from './shared-kernel/types';
 import {
 	RunWorkout,
@@ -87,6 +88,13 @@ export function runWorkout(
 /** One course the start form offers: a stored GPX route or one of the athlete's climbs. */
 export type CourseOption = Readonly<{ source: CourseSource; name: string; lengthM: number | null }>;
 
+/** What a route without a name is called. */
+const UNNAMED_ROUTE: Record<Locale, string> = {
+	en: 'Unnamed route',
+	fr: 'Itinéraire sans nom',
+	nl: 'Naamloze route'
+};
+
 /**
  * Routes with heights first, then the athlete's own climbs. The climbs of the catalog are not in this list: there
  * are thousands, and each has its own Start on the Climbs page.
@@ -99,7 +107,7 @@ export async function listCourses(): Promise<Result<CourseOption[]>> {
 		return ok([
 			...routes.filter(hasHeights).map((route) => ({
 				source: { kind: 'route' as const, id: route.id },
-				name: route.name ?? 'Unnamed route',
+				name: route.name ?? UNNAMED_ROUTE[getLocale()],
 				lengthM: null
 			})),
 			...climbs.value.map((climb) => ({
