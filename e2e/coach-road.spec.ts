@@ -830,23 +830,27 @@ test('the season hill shows you on your way, in the land of the goal', async ({ 
 test('the land is drawn and follows the road, also after a change of size', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await seed(page);
-	const land = page.locator('.pull svg.land');
-	/** The line of the nearest hill and the places of all stones. */
+	const land = page.locator('.pull canvas');
+	/** The size of the picture and a few of its pixels, from the sky down to the road. */
 	const look = () =>
-		land.evaluate((svg) => ({
-			hills: [...svg.querySelectorAll('[data-hill] > [data-is="ground"]')].filter(
-				(path) => (path.getAttribute('d') ?? '').length > 100
-			).length,
-			stones: [...svg.querySelectorAll('[data-week]')].map((g) => g.getAttribute('transform'))
-		}));
-	await expect.poll(async () => (await look()).hills).toBeGreaterThan(3);
+		land.evaluate((canvas: HTMLCanvasElement) => {
+			const { width, height } = canvas;
+			const pen = document.createElement('canvas').getContext('2d')!;
+			[pen.canvas.width, pen.canvas.height] = [32, 64];
+			pen.drawImage(canvas, 0, 0, 32, 64);
+			const pixels = [...pen.getImageData(0, 0, 32, 64).data];
+			return { width, height, colors: new Set(pixels).size, picture: pixels.join() };
+		});
+	// An empty canvas has one or two values; a land has many.
+	await expect.poll(async () => (await look()).colors).toBeGreaterThan(60);
 	const before = await look();
 	await pull(page).press('ArrowUp');
-	await expect.poll(async () => (await look()).stones).not.toEqual(before.stones);
+	await expect.poll(async () => (await look()).picture).not.toBe(before.picture);
 	// Another size makes a new drawing, and that one has to move too.
 	await page.setViewportSize({ width: 412, height: 800 });
-	await expect.poll(async () => (await look()).hills).toBeGreaterThan(3);
+	await expect.poll(async () => (await look()).width).not.toBe(before.width);
 	const turned = await look();
+	expect(turned.colors).toBeGreaterThan(60);
 	await pull(page).press('ArrowUp');
-	await expect.poll(async () => (await look()).stones).not.toEqual(turned.stones);
+	await expect.poll(async () => (await look()).picture).not.toBe(turned.picture);
 });

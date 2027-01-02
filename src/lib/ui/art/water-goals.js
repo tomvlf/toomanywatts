@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // The six goals of the water sports as far as the moving road, the season and the races need them: the
 // sky, the far shore, the colors of the water and what floats on it. They answer the same questions as
-// GOALS, so road.js and season.js draw them too. Where a ride has hills, the water has low swells; the
+// GOALS, so the Coach road and season.js draw them too. Where a ride has hills, the water has low swells; the
 // road is a lane, a milestone is a buoy, and what stands beside it stands on an island or a quay.
 // Load after waters.js and behind.js.
 // Copied from docs/prototypes/home/../water/goals.js by proposals/your-rider-in-the-whole-app/port.mjs.
 import { D } from './draw.js';
 import { F } from './figures.js';
 import { P } from './places.js';
-import { B } from './people.js';
 import { L } from './lands.js';
 import { W } from './swimmers.js';
 import { WATERS } from './waters.js';
@@ -270,23 +269,10 @@ export const WATERGOALS = (() => {
 				.join(''),
 			light
 		);
-	/** You in the lane: two drawings of one stroke, of which the page shows one. */
-	const you = (sport) => (who) =>
-		sport === 'swim'
-			? `<g data-pose="0">${AFT.swimmer(who)}</g><g data-pose="1" display="none">${B.other(AFT.swimmer(who))}</g>`
-			: `<g data-pose="0">${AFT.rower(who, 'catch')}</g><g data-pose="1" display="none">${AFT.rower(who, 'finish')}</g>`;
-	/** Shows the stroke that belongs to this place: pulling the road makes you swim or row. */
-	const stroke = (host, at) => {
-		const now = Math.floor(at * 3.2) % 2;
-		if (host.dataset.pose === String(now)) return;
-		host.dataset.pose = now;
-		for (const g of host.querySelectorAll('[data-pose]'))
-			g.setAttribute('display', Number(g.dataset.pose) === now ? 'inline' : 'none');
-	};
-	/** What is the same for every goal of a sport: how the lane looks and who is in it. */
+	/** What is the same for every goal of a sport: how the lane looks. */
 	const SPORT = {
-		swim: { sport: 'swim', water: { wide: 2.3, floats: true }, you: you('swim'), stroke },
-		row: { sport: 'row', water: { wide: 2.9, floats: false }, you: you('row'), stroke }
+		swim: { sport: 'swim', water: { wide: 2.3, floats: true } },
+		row: { sport: 'row', water: { wide: 2.9, floats: false } }
 	};
 
 	/* ---- swimming ---- */

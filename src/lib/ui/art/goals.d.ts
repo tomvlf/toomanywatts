@@ -23,9 +23,6 @@ export interface GoalLook {
 	readonly water?: Readonly<{ wide: number; floats: boolean }>;
 	readonly full?: number;
 	readonly ink?: string;
-	/** The person and stroke of a goal on the water. */
-	readonly you?: (who?: 'man' | 'woman') => string;
-	readonly stroke?: (host: HTMLElement | SVGElement, at: number) => void;
 	readonly stone?: (done: boolean) => string;
 	/** A water goal draws its own season. */
 	readonly season?: (input: GoalSeason) => string;

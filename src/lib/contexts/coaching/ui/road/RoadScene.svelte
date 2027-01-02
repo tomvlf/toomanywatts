@@ -3,13 +3,10 @@
 	import { on } from 'svelte/events';
 	import { onMount, untrack } from 'svelte';
 	import type { RoadSeason, RoadSize, RoadFrame } from './road';
-	import { measureRoad, roadFrame, roadRests, spot, weekUnder, goalPlace } from './road';
+	import { measureRoad, roadFrame, roadRests, weekUnder, goalPlace } from './road';
 	import { stoneStop } from './stones';
 	import { hours } from '$lib/shared-kernel/format';
-	import Drawing from '$lib/ui/art/Drawing.svelte';
-	import { ROAD } from '$lib/ui/art/road.js';
-	import { goalLand } from '../posters/goal-land.svelte';
-	import RoadLand from './RoadLand.svelte';
+	import { paintRoad, plainRoad, type RoadPicture, type RoadView } from './road-picture';
 	import CoachIcon from './CoachIcon.svelte';
 	import type { PosterId } from '../posters/poster';
 	import { phaseName, type Phase } from '../season-chart';
@@ -17,8 +14,8 @@
 
 	/**
 	 * The road: a real vertical scroller with a sticky stage. The bike keeps its height;
-	 * you pull the road towards you and the land follows. Pure geometry from road.ts;
-	 * this component only writes it to the page.
+	 * you pull the road towards you and the land follows. Pure geometry from road.ts, and
+	 * the picture on one canvas from road-picture.ts; the signs of the weeks are buttons.
 	 */
 	let {
 		art,
@@ -109,8 +106,10 @@
 	let size = $state<RoadSize | null>(null);
 	/** Everything to draw now. */
 	let frame = $state.raw<RoadFrame | null>(null);
-	/** The land, moved directly in the same frame as the road. */
-	let landScene = $state<RoadLand>();
+	/** The canvas of the picture. */
+	let canvas: HTMLCanvasElement;
+	/** The picture of the road, drawn in the same step as the signs; null until it is painted. */
+	let picture = $state.raw<RoadPicture | null>(null);
 	/** The bike's place on the road, kept reactive for the "Back to today" pill. */
 	let at = $state(1);
 	/** The last week reported to the parent, so a still bike does not re-report. */
@@ -139,14 +138,14 @@
 		if (!size) return;
 		at = place();
 		frame = roadFrame(size, season, at);
-		landScene?.move(at);
-		if (riderElement) goalLook?.stroke?.(riderElement, at);
+		picture?.draw(at);
 		// Report the week under the bike, but not during the opening ride.
 		if (run <= 0) {
 			const under = weekUnder(season, at);
 			if (under !== reported) {
 				reported = under;
-				onWeekChange?.(under);
+				// The page's own words change after this step of the road, not in the middle of it.
+				setTimeout(() => !left && onWeekChange?.(under));
 			}
 		}
 	}
@@ -342,30 +341,60 @@
 		});
 	});
 
-	/** The land of this goal; null while its water drawing is on its way. */
-	const goalsLand = goalLand(() => art);
-	/** The same land, as the drawings take it. */
-	const goalLook = $derived(goalsLand.look);
-
-	/** The land of this season: drawn once for each size, after that only moved. */
-	const land = $derived.by(() => {
-		if (!size || !goalLook) return null;
-		const sized = size;
-		return ROAD.land({
-			size: sized,
-			spot: (place, bike) => spot(sized, place, bike),
-			goal,
-			weeks: season.minutes,
-			current: season.current,
-			now,
-			started: season.started,
-			wide,
-			look: goalLook
-		});
+	/** What the picture is made from; the same text means the same picture. */
+	const view = $derived<RoadView | null>(size && { art, size, season, wide, who, sport });
+	const viewKey = $derived(JSON.stringify(view));
+	/** True while a picture is being painted: only the newest one after it is made next. */
+	let painting = false;
+	/** The page is gone, so no picture is needed any more. */
+	let left = false;
+	/** Paints the picture for the page as it is now; the one before it stays until this one is there. */
+	async function paint() {
+		if (painting || !view) return;
+		painting = true;
+		const [wanted, key] = [view, viewKey];
+		const next = await paintRoad(canvas, wanted, redraw).catch(() => plainRoad(wanted));
+		painting = false;
+		if (left) return next.free();
+		// The page changed while this was painted: that picture comes first.
+		if (key !== viewKey && picture) next.free();
+		else {
+			const before = picture;
+			picture = next;
+			draw();
+			before?.free();
+		}
+		if (key !== viewKey) void paint();
+	}
+	$effect(() => {
+		void viewKey;
+		untrack(() => void paint());
 	});
-	/** You, seen from behind, with the stroke of a sport on the water. */
-	const rider = $derived(goalLook?.you?.(who) ?? ROAD.rider(who, sport === 'run'));
-	let riderElement = $state<HTMLElement>();
+	onMount(() => () => {
+		left = true;
+		picture?.free();
+	});
+
+	/** Where the sign of a week stands beside the picture. */
+	function signOf(stop: RoadFrame['stops'][number], picture: RoadPicture, size: RoadSize) {
+		if (!stop.here)
+			return (
+				picture.label?.(stop.index, at) ?? stoneStop(stop, size, season, at, wide, picture.lane)
+			);
+		// Under you there is no stone: the sign stands clear of your hands, or of your oars.
+		const { clear, below } = picture.sign;
+		// On a low screen it stays above today's card.
+		const y = Math.min(stop.y + below + (picture.label ? 32 : 0), size.end - 52);
+		if (picture.label) return { x: picture.me(at) - 26 + clear, y, size: 76, left: false };
+		return { x: stop.x + (stop.left ? -clear : clear), y, size: 76, left: stop.left };
+	}
+	/** The width of the name of the goal, which stands under you when you are there. */
+	let endWidth = $state(0);
+	const endX = $derived.by(() => {
+		if (!size || !picture) return 0;
+		const half = endWidth / 2;
+		return Math.min(size.w - half - 4, Math.max(half + 4, picture.me(at))) - half;
+	});
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a scroll area must take focus, so the arrow keys can move the road) -->
@@ -384,15 +413,11 @@
 >
 	<div id="track">
 		<div class="stage" bind:this={stage}>
-			{#key land}
-				{#if land}<RoadLand bind:this={landScene} {land} {at} split={!!goalLook?.water} />{/if}
-			{/key}
+			<canvas bind:this={canvas} aria-hidden="true"></canvas>
 			<div id="stops">
-				{#if frame && goalLook}
+				{#if frame && picture && size}
 					{#each frame.stops as stop (stop.index)}
-						{const place = $derived(
-							size ? stoneStop(stop, size, season, at, wide, goalLook.water?.wide ?? 1) : stop
-						)}
+						{const place = $derived(signOf(stop, picture, size))}
 						{const week = $derived(weeks[stop.index])}
 						<button
 							class={[
@@ -400,15 +425,13 @@
 								{
 									left: place.left,
 									done: stop.index < (currentWeek ?? 0),
-									here: stop.here,
-									water: !!goalLook.water
+									here: stop.here
 								}
 							]}
 							style:transform="translate({place.x}px, {place.y}px)"
-							style:--size="{place.size}px"
-							style:--scale={place.size / 40}
-							style:--s={stop.scale}
-							style:z-index={goalLook.water || stop.here ? 1 : 0}
+							style:--shift="{place.size - 40}px"
+							style:--s={Math.round(stop.scale * 10) / 10}
+							style:z-index={stop.here ? 1 : 0}
 							aria-current={stop.here ? 'true' : undefined}
 							onclick={() => onStopClick(stop.index)}
 							aria-label={m.stop_aria(
@@ -421,7 +444,7 @@
 						>
 							<i>
 								{#if stop.here}
-									<!-- Empty under the bike: the rider marks the place. -->
+									<!-- Empty under the bike: you mark the place. -->
 								{:else if stop.index < (currentWeek ?? 0)}
 									<CoachIcon name="check" size={18} />
 								{:else}
@@ -442,29 +465,15 @@
 					{/each}
 				{/if}
 			</div>
-			{#if frame?.end}
+			{#if frame?.end && picture && size}
 				<p
-					class="stop left here"
+					class="stop here"
 					id="end"
-					style:transform="translate({frame.end.x}px, {frame.end.y}px)"
+					bind:clientWidth={endWidth}
+					style:transform="translate({endX}px, {Math.min(size.me + 44, size.end - 52)}px)"
 				>
 					<span><b>{goalName}</b>{goalLabel}</span>
 				</p>
-			{/if}
-			{#if frame && goalLook}
-				<span
-					class={['rider', { wide, water: !!goalLook.water }]}
-					id="rider"
-					bind:this={riderElement}
-					style:transform="translate({frame.rider.x}px, {frame.rider.y}px) rotate({calm
-						? 0
-						: frame.rider.turn / 2}deg)"
-				>
-					<Drawing
-						art={rider}
-						box={goalLook.water ? [-60, -110, 120, 120] : [-60, -176, 120, 184]}
-					/>
-				</span>
 			{/if}
 			<header class="head" bind:clientHeight={headHeight}>
 				<div>
@@ -515,6 +524,12 @@
 		overflow: hidden;
 		background: var(--sky, var(--color-surface));
 		user-select: none;
+	}
+	canvas {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
 	}
 	.head {
 		position: absolute;
@@ -570,20 +585,15 @@
 		display: grid;
 		place-items: center;
 		flex: none;
-		width: var(--size, 40px);
-		height: var(--size, 40px);
+		width: 40px;
+		height: 40px;
+		/* The middle of the stone. Only moved and never resized: a new size would lay out the page
+		   again in every step of the road. */
+		transform: translateX(calc(var(--shift, 0px) / 2));
 		color: var(--poster-ink);
 		font-size: max(13px, calc(1.0625rem * var(--s, 1)));
 		font-style: normal;
 		font-weight: 800;
-	}
-	button.stop.water i {
-		width: 40px;
-		height: 40px;
-		transform: translateX(calc((var(--size, 40px) - 40px) / 2)) scale(var(--scale, 1));
-	}
-	button.stop.water.left i {
-		transform: translateX(calc((40px - var(--size, 40px)) / 2)) scale(var(--scale, 1));
 	}
 	.stop span {
 		display: grid;
@@ -594,11 +604,14 @@
 		line-height: 1.2;
 		white-space: nowrap;
 	}
-	button.stop.water span {
-		transform: translateX(calc(var(--size, 40px) - 40px));
+	.stop span {
+		transform: translateX(var(--shift, 0px));
 	}
-	button.stop.water.left span {
-		transform: translateX(calc(40px - var(--size, 40px)));
+	.stop.left i {
+		transform: translateX(calc(var(--shift, 0px) / -2));
+	}
+	.stop.left span {
+		transform: translateX(calc(var(--shift, 0px) * -1));
 	}
 	.stop.here span {
 		margin-inline: 0.75rem;
@@ -607,39 +620,6 @@
 	.stop.here b {
 		font-size: 1.25rem;
 		line-height: 1.1;
-	}
-	/* The wheels stand on the road: the drawing is 184 high, of which 8 are below the ground. */
-	.rider {
-		--tall: 103px;
-		position: absolute;
-		z-index: 2;
-		left: 0;
-		top: 0;
-		width: calc(var(--tall) * 0.652);
-		height: var(--tall);
-		margin: calc(var(--tall) * -0.9565) 0 0 calc(var(--tall) * -0.326);
-		transform-origin: 50% 95.65%;
-		pointer-events: none;
-		will-change: transform;
-	}
-	.rider.wide {
-		--tall: 134px;
-	}
-	.rider.water {
-		--tall: 67.2px;
-		z-index: 0;
-		width: var(--tall);
-		height: var(--tall);
-		margin: calc(var(--tall) * -0.9167) 0 0 calc(var(--tall) * -0.5);
-		transform-origin: 50% 91.67%;
-	}
-	.rider.water.wide {
-		--tall: 87.36px;
-	}
-	.rider :global(svg) {
-		width: 100%;
-		height: 100%;
-		overflow: visible;
 	}
 	.round {
 		flex: none;
