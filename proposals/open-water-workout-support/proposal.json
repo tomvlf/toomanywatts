@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "title": "Open-water workout support",
+  "status": "proposal-only",
+  "date": "2027-01-02",
+  "base": "710a5c880ece1d6c54ac80cb40c63fd160a75c86",
+  "branch": "vibe/open-water-workout-support",
+  "scope": [
+    "workouts domain and index metadata",
+    "authored presentation read model",
+    "open-water detail guide and navigation",
+    "typed open-water activity entry",
+    "local persistence and backup compatibility"
+  ],
+  "recommendation": {
+    "environmentChannel": "app-owned sibling metadata stripped before strict SWF parsing",
+    "environmentValues": ["pool", "open-water"],
+    "presentation": "read-through projection from the versioned strict SWF chunk",
+    "presentationCacheOnWorkoutRows": false,
+    "route": "/open-water/[id]",
+    "typedDistance": "nullable only in explicit open-water mode",
+    "workoutImport": false
+  },
+  "checks": {
+    "applicationSourceChanged": false,
+    "catalogChanged": false,
+    "workoutImported": false,
+    "commitCreated": false,
+    "pushPerformed": false,
+    "coachOrSafetyApproval": false,
+    "uiImplemented": false
+  },
+  "decisionsRequired": ["D1", "D2", "D3", "D4", "D5", "D6", "D7"],
+  "validationCommand": "node proposals/open-water-workout-support/validate.mjs",
+  "artifacts": ["README.md", "proposal.json", "validate.mjs", "validation.json"]
+}
