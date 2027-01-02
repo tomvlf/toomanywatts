@@ -975,26 +975,18 @@ for (const [name, size] of [
 				).toBe(true);
 			boxes.push(box);
 		}
-		// The heading never crosses the drawn figure's head: no line of it touches the head,
-		// which sits at the top middle of the figure the room draws.
+		// The heading never crosses the figure's head. The picture of the figure is 92 cm wide and
+		// its head, in the middle, reaches from 6 to 36 cm below the top.
 		const head = await page.evaluate(() => {
-			let best: { left: number; right: number; top: number; height: number } | null = null;
-			let k = 0;
-			for (const g of document.querySelectorAll<SVGGElement>('.art g[transform]')) {
-				const scale = /scale\(([\d.]+)\)/.exec(g.getAttribute('transform') ?? '')?.[1];
-				const rect = g.getBoundingClientRect();
-				if (scale && rect.height > 100 && (!best || rect.height > best.height)) {
-					best = { left: rect.left, right: rect.right, top: rect.top, height: rect.height };
-					k = Number(scale);
-				}
-			}
-			if (!best) return null;
-			const cx = (best.left + best.right) / 2;
+			const you = document.querySelector('.art img.you')?.getBoundingClientRect();
+			if (!you) return null;
+			const k = you.width / 92;
+			const cx = (you.left + you.right) / 2;
 			return {
-				left: cx - 13 * k,
-				right: cx + 13 * k,
-				top: best.top - 2,
-				bottom: best.top + 36 * k
+				left: cx - 12 * k,
+				right: cx + 12 * k,
+				top: you.top + 6 * k,
+				bottom: you.top + 36 * k
 			};
 		});
 		expect(head).not.toBeNull();

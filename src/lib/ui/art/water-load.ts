@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 /** @file Lazily loads only the water drawings a page asks for. */
-import type { FRONTS } from './fronts.js';
 import type { WATER, WaterGoal, WaterSport } from './water.js';
 import type { WATERGOALS } from './water-goals.js';
 import type { WATERLIB } from './water-library.js';
@@ -14,7 +13,6 @@ export interface WaterDrawings {
 	posters: typeof WATERPOSTERS;
 	goals: typeof WATERGOALS;
 	library: typeof WATERLIB;
-	athlete: typeof FRONTS;
 	time: typeof WATERTIME;
 	train: typeof WATERTRAIN;
 }
@@ -24,7 +22,6 @@ const loaders: { [K in keyof WaterDrawings]: () => Promise<WaterDrawings[K]> } =
 	posters: () => import('./water-posters.js').then(({ WATERPOSTERS }) => WATERPOSTERS),
 	goals: () => import('./water-goals.js').then(({ WATERGOALS }) => WATERGOALS),
 	library: () => import('./water-library.js').then(({ WATERLIB }) => WATERLIB),
-	athlete: () => import('./fronts.js').then(({ FRONTS }) => FRONTS),
 	time: () => import('./water-time.js').then(({ WATERTIME }) => WATERTIME),
 	train: () => import('./water-train.js').then(({ WATERTRAIN }) => WATERTRAIN)
 };

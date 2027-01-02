@@ -87,6 +87,19 @@ registerRoute(
 		}
 	}
 );
+/**
+ * The pictures of people. They are not installed with the app, because only the man or the woman is
+ * ever shown: the page keeps those of the chosen one (src/lib/ui/art/figure-files.ts), and this
+ * answers from that store first, so they are there offline.
+ */
+registerRoute(
+	({ url }) =>
+		url.origin === self.location.origin &&
+		/\/_app\/immutable\/.*\/figure-[^/]+\.webp$/.test(url.pathname) &&
+		!url.search,
+	async ({ request }) =>
+		(await caches.match(request, { cacheName: 'tmw-figures-v1' })) ?? fetch(request)
+);
 const manifest = self.__WB_MANIFEST;
 for (const entry of [...manifest]) {
 	if (entry.url === '200.html' || entry.url === 'privacy') {

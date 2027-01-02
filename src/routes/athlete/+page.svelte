@@ -5,7 +5,14 @@
 	// heart limits follow the sport switch and the figure switch. Every write goes through the
 	// threshold sheet; the figure choice is kept on this device only.
 	import { onMount, tick } from 'svelte';
-	import { application, bus, selectedSport, showUsedSports, shownSports } from '$lib/composition';
+	import {
+		application,
+		bus,
+		keepChosenFigures,
+		selectedSport,
+		showUsedSports,
+		shownSports
+	} from '$lib/composition';
 	import { setBleed } from '$lib/contexts/app-shell/ui/bleed.svelte';
 	import type { HeartLimits } from '$lib/contexts/analysis/application/queries/heart-limits';
 	import type { CombinedFormDto } from '$lib/contexts/analysis/application/queries/progress';
@@ -157,7 +164,7 @@
 	/** The figure changes the drawing only; a failed write leaves the choice until the page closes. */
 	function chooseWho(next: Body) {
 		who = next;
-		void ask((app) => Promise.resolve(app.bodyChoice.write(next)));
+		void ask((app) => Promise.resolve(app.bodyChoice.write(next))).then(() => keepChosenFigures());
 	}
 	/** Opens the sheet for one value. */
 	async function openField(next: LabelField) {
