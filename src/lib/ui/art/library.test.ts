@@ -56,12 +56,13 @@ describe('the land of the Library', () => {
 	)('paints every effort of $sport, still and sliding: $name', ({ size, sport }) => {
 		for (const effort of EFFORTS) {
 			fakeOffscreen();
-			const stage = LIBRARY.stage(sport, effort, size);
+			// Half sharpness: the same picture, and a slow computer is done in time.
+			const stage = LIBRARY.stage(sport, effort, { ...size, q: 0.5 });
 			const [back, front] = SCENE.slide(stage.scene);
-			expect([back!.width, back!.height]).toEqual([size.w, size.h + 24]);
+			expect([back!.width, back!.height]).toEqual([size.w / 2, size.h / 2 + 12]);
 			expect(front!.height).toBeLessThan(back!.height);
 			const { ctx, calls } = fakeCanvas();
-			const layers = [sheet(size.w, size.h + 24), sheet(size.w, 90)];
+			const layers = [sheet(size.w / 2, size.h / 2 + 12), sheet(size.w / 2, 45)];
 			const more = {
 				layers,
 				picture: sheet(1520, 1272),

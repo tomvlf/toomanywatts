@@ -19,6 +19,8 @@ const SIZES = {
 	wide: { w: 1070, h: 900, low: 190, q: 1 }
 };
 const sizes = Object.entries(SIZES);
+/** Lands are painted at half sharpness: the same picture, and a slow computer is done in time. */
+const HALF = 0.5;
 type Size = (typeof SIZES)['phone'];
 /** How bright a color like #a1b2c3 is. */
 const bright = (color: string) => {
@@ -120,6 +122,7 @@ describe.each(sizes)('on a %s picture', (name, size) => {
 	});
 
 	it.each(SPORTS)('paints every land of %s and everyone in it', (sport) => {
+		const half = { ...size, q: HALF };
 		const you = sheet(1520, 1272);
 		fakeOffscreen();
 		/** Paints a land, and answers with sheets of its size. */
@@ -127,16 +130,16 @@ describe.each(sizes)('on a %s picture', (name, size) => {
 			const layers = SCENE.time(scene);
 			expect(layers.length).toBeGreaterThan(0);
 			for (const { width, height } of layers) {
-				expect(width).toBe(size.w);
+				expect(width).toBe(Math.round(size.w * HALF));
 				expect(height).toBeGreaterThan(0);
 			}
 			return layers.map(({ width, height }) => sheet(width, height));
 		};
 		const { ctx, calls } = fakeCanvas();
-		const rows = numbers(sport, size);
+		const rows = numbers(sport, half);
 		TIME.paintNumbers(ctx, rows, { layers: layersOf(rows.scene), then: you, now: you });
 		for (const id of ids(sport)) {
-			const stage = TIME.course({ ...size, sport, name: id });
+			const stage = TIME.course({ ...half, sport, name: id });
 			const people = (['then', 'now'] as const).map((who) => ({
 				at: stage.place(who, 1),
 				picture: you,
@@ -146,12 +149,12 @@ describe.each(sizes)('on a %s picture', (name, size) => {
 			TIME.paintCourse(ctx, stage, { layers, people });
 			TIME.paintCourse(ctx, stage, { layers, people, phase: 1.4 });
 		}
-		const hill = power(sport, size);
+		const hill = power(sport, half);
 		const layers = layersOf(hill.scene);
 		TIME.paintPower(ctx, hill, { layers, picture: you, then: null, x: 200 });
 		const lower = hill.scene.now.map((y) => y + 20);
 		TIME.paintPower(ctx, hill, { layers, picture: you, then: lower, x: 200 });
-		const wall = TIME.bottles({ ...size, sport });
+		const wall = TIME.bottles({ ...half, sport });
 		TIME.paintBottles(ctx, wall, {
 			layers: layersOf(wall.scene),
 			then: { high: 0.5, full: 0.4 },

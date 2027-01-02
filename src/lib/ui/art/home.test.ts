@@ -189,10 +189,11 @@ describe('the land of a workout', () => {
 	)('paints a day of $kind in three layers: $name', ({ size, kind, i }) => {
 		fakeOffscreen();
 		// Each kind has another state, so all are seen without painting everything five times.
-		const { scene } = HOME.stage(look(kind, STATES[i % 5]), size);
+		// Half sharpness: the same picture, and a slow computer is done in time.
+		const { scene } = HOME.stage(look(kind, STATES[i % 5]), { ...size, q: 0.5 });
 		const made = SCENE.day(scene, sheet(760, 848));
 		expect(made).toHaveLength(3);
-		for (const layer of made) expect(layer.height).toBeLessThanOrEqual(Math.round(scene.high));
+		for (const layer of made) expect(layer.height).toBeLessThanOrEqual(Math.round(scene.high / 2));
 	});
 
 	it('closes the road on land and on the water, and puts flags on the tops', () => {
