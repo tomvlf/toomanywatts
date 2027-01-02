@@ -1,0 +1,49 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Main":
+  - list:
+    - listitem:
+      - link "Home":
+        - /url: /
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - button "Train"
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+- navigation "Coach pages":
+  - list:
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - link "Calendar":
+        - /url: /calendar
+  - link "Chat":
+    - /url: /chat
+- main:
+  - heading "Coach" [level=1]
+  - region "New plan":
+    - heading "New plan" [level=2]
+    - region "Where are you headed?":
+      - heading "Where are you headed?" [level=3]
+      - button "Your route GPX"
+      - button "Gran fondo 120 km"
+      - button "100 km ride One day"
+      - button "Holiday rides 60 km a day"
+      - button "Mountain stage race 5 days"
+      - button "Half marathon 21 km"
+      - button "Marathon 42 km"
+      - button "Trail stage race 5 days"
+      - button "1,500 m swim In the pool"
+      - button "3 km swim Open water"
+      - button "5 km swim Open water"
+      - button "2,000 m row Race"
+      - button "Head race 6 km river"
+      - button "Row half marathon 21 km"
+      - button "Get fitter No event"

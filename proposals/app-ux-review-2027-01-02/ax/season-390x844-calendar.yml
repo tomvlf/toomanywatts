@@ -1,0 +1,77 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Main":
+  - list:
+    - listitem:
+      - link "Home":
+        - /url: /
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - button "Train"
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+- navigation "Coach pages":
+  - list:
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - link "Calendar":
+        - /url: /calendar
+  - link "Chat":
+    - /url: /chat
+- main:
+  - heading "February" [level=1]
+  - navigation "Month":
+    - button "Previous month"
+    - button "Today"
+    - button "Next month"
+  - paragraph:
+    - text: "This week: 1 h of 4 h 20"
+    - button "73 days"
+  - group "February":
+    - 'button "Monday 1 February: nothing recorded"': "1"
+    - 'button "Tuesday 2 February: Easy ride, 1 h, done"': "2"
+    - 'button "Wednesday 3 February: rest"': "3"
+    - 'button "Thursday 4 February: Hard ride, 1 h 15, planned" [pressed]': "4"
+    - 'button "Friday 5 February: rest"': "5"
+    - 'button "Saturday 6 February: Easy ride, 1 h 20, planned"': "6"
+    - 'button "Sunday 7 February: Easy ride, 45 min, planned"': "7"
+    - 'button "Monday 8 February: rest"': "8"
+    - 'button "Tuesday 9 February: Long ride, 2 h 15, planned"': "9"
+    - 'button "Wednesday 10 February: rest"': "10"
+    - 'button "Thursday 11 February: Hard ride, 1 h 10, planned"': "11"
+    - 'button "Friday 12 February: rest"': "12"
+    - 'button "Saturday 13 February: Easy ride, 1 h 30, planned"': "13"
+    - 'button "Sunday 14 February: Easy ride, 45 min, planned"': "14"
+    - 'button "Monday 15 February: rest"': "15"
+    - 'button "Tuesday 16 February: Long ride, 2 h 20, planned"': "16"
+    - 'button "Wednesday 17 February: rest"': "17"
+    - 'button "Thursday 18 February: Hard ride, 1 h 13, planned"': "18"
+    - 'button "Friday 19 February: rest"': "19"
+    - 'button "Saturday 20 February: Easy ride, 1 h 30, planned"': "20"
+    - 'button "Sunday 21 February: Easy ride, 45 min, planned"': "21"
+    - 'button "Monday 22 February: rest"': "22"
+    - 'button "Tuesday 23 February: Long ride, 2 h 40, planned"': "23"
+    - 'button "Wednesday 24 February: rest"': "24"
+    - 'button "Thursday 25 February: Hard ride, 1 h 12, planned"': "25"
+    - 'button "Friday 26 February: rest"': "26"
+    - 'button "Saturday 27 February: Easy ride, 1 h 40, planned"': "27"
+    - 'button "Sunday 28 February: Easy ride, 45 min, planned"': "28"
+  - region "Thursday 4 February 2027":
+    - paragraph: Today
+    - heading "Hard ride" [level=2]:
+      - link "Hard ride":
+        - /url: /workout/library:sweet_spot_2x20min-5min_90pct_75min
+    - text: 1 h 15
+    - paragraph: Sweet spot 2 × 20 min
+    - button "Move hard ride": Move
+    - button "Skip hard ride": Skip
+    - button "Start"
+- text: Calendar

@@ -1,0 +1,21 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- main:
+  - heading "Ride cockpit" [level=1]
+  - region "Live ride":
+    - text: "-- of 128 W"
+    - status
+    - heading "Warm-up" [level=2]
+    - paragraph: then 135 W
+    - paragraph: 1:00
+    - term: Cadence
+    - definition: "--"
+    - term: Heart
+    - definition: "--"
+    - term: To go
+    - definition: 1:00:00
+    - button "Back"
+    - button "Skip"
+    - button "One minute more": +1 min
+    - button "Pause"
+- text: Train

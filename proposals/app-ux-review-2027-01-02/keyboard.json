@@ -1,0 +1,353 @@
+[
+  {
+    "label": "keyboard-home-tab-order",
+    "tabStops": [
+      {
+        "tag": "a",
+        "text": "Skip to content",
+        "ariaLabel": null,
+        "class": "skip-link",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 16,
+          "y": 16,
+          "width": 144,
+          "height": 44
+        }
+      },
+      {
+        "tag": "a",
+        "text": "Home",
+        "ariaLabel": null,
+        "class": "svelte-9g2j90",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 0,
+          "y": 788,
+          "width": 78,
+          "height": 56
+        }
+      },
+      {
+        "tag": "a",
+        "text": "Coach",
+        "ariaLabel": null,
+        "class": "svelte-9g2j90",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 78,
+          "y": 788,
+          "width": 78,
+          "height": 56
+        }
+      },
+      {
+        "tag": "button",
+        "text": "Train",
+        "ariaLabel": "Train",
+        "class": "svelte-9g2j90",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 169,
+          "y": 783,
+          "width": 52,
+          "height": 52
+        }
+      },
+      {
+        "tag": "a",
+        "text": "Activities",
+        "ariaLabel": null,
+        "class": "svelte-9g2j90",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 234,
+          "y": 788,
+          "width": 78,
+          "height": 56
+        }
+      },
+      {
+        "tag": "a",
+        "text": "Athlete",
+        "ariaLabel": null,
+        "class": "svelte-9g2j90",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 312,
+          "y": 788,
+          "width": 78,
+          "height": 56
+        }
+      },
+      {
+        "tag": "a",
+        "text": "73 days",
+        "ariaLabel": "Gran fondo 73 days",
+        "class": "sign svelte-1bz94vk",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 3px rgb(23, 33, 43)",
+        "rect": {
+          "x": 310.84375,
+          "y": 319.453125,
+          "width": 64,
+          "height": 64
+        }
+      },
+      {
+        "tag": "a",
+        "text": "Very tired",
+        "ariaLabel": "Form: Very tired",
+        "class": "says  svelte-1bz94vk",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 3px rgb(23, 33, 43)",
+        "rect": {
+          "x": 49.671875,
+          "y": 176.53125,
+          "width": 117.375,
+          "height": 44
+        }
+      },
+      {
+        "tag": "a",
+        "text": "This week",
+        "ariaLabel": null,
+        "class": "svelte-1uha8ag",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 28,
+          "y": 515.25,
+          "width": 83.59375,
+          "height": 68
+        }
+      },
+      {
+        "tag": "button",
+        "text": "Mon Rest",
+        "ariaLabel": "Monday 1 February: rest",
+        "class": "svelte-1hp2kjv",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 28,
+          "y": 618.84375,
+          "width": 44.28125,
+          "height": 66.96875
+        }
+      },
+      {
+        "tag": "button",
+        "text": "Tue 1:00",
+        "ariaLabel": "Tuesday 2 February: easy ride, done, 1:00",
+        "class": "svelte-1hp2kjv",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 76.28125,
+          "y": 607.84375,
+          "width": 44.28125,
+          "height": 77.96875
+        }
+      },
+      {
+        "tag": "button",
+        "text": "Wed Rest",
+        "ariaLabel": "Wednesday 3 February: rest",
+        "class": "svelte-1hp2kjv",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 124.5625,
+          "y": 618.84375,
+          "width": 44.28125,
+          "height": 66.96875
+        }
+      },
+      {
+        "tag": "button",
+        "text": "Today 1:15",
+        "ariaLabel": "Thursday 4 February, today: hard ride, 1:15",
+        "class": "today svelte-1hp2kjv",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 172.84375,
+          "y": 603.84375,
+          "width": 44.296875,
+          "height": 81.96875
+        }
+      },
+      {
+        "tag": "button",
+        "text": "Fri Rest",
+        "ariaLabel": "Friday 5 February: rest",
+        "class": "svelte-1hp2kjv",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 221.140625,
+          "y": 618.84375,
+          "width": 44.28125,
+          "height": 66.96875
+        }
+      },
+      {
+        "tag": "button",
+        "text": "Sat 2:30",
+        "ariaLabel": "Saturday 6 February: long ride, 2:30",
+        "class": "svelte-1hp2kjv",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 269.421875,
+          "y": 584.84375,
+          "width": 44.28125,
+          "height": 100.96875
+        }
+      },
+      {
+        "tag": "button",
+        "text": "Sun 1:00",
+        "ariaLabel": "Sunday 7 February: easy ride, 1:00",
+        "class": "svelte-1hp2kjv",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 317.703125,
+          "y": 607.84375,
+          "width": 44.28125,
+          "height": 77.96875
+        }
+      },
+      {
+        "tag": "button",
+        "text": "Start",
+        "ariaLabel": null,
+        "class": "go svelte-1uha8ag",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 28,
+          "y": 699.40625,
+          "width": 166.5,
+          "height": 54
+        }
+      },
+      {
+        "tag": "button",
+        "text": "Change",
+        "ariaLabel": null,
+        "class": "go quiet svelte-1uha8ag",
+        "insideDialog": false,
+        "dialog": null,
+        "outline": "solid 4px rgb(170, 66, 0)",
+        "rect": {
+          "x": 202.5,
+          "y": 699.40625,
+          "width": 159.5,
+          "height": 54
+        }
+      }
+    ]
+  },
+  {
+    "label": "keyboard-train-sheet",
+    "trainOpen": {
+      "tag": "h2",
+      "text": "Train",
+      "ariaLabel": null,
+      "class": "svelte-185xwm9",
+      "insideDialog": true,
+      "dialog": "Train",
+      "outline": "none 3px rgb(37, 48, 31)",
+      "rect": {
+        "x": 20,
+        "y": 525.984375,
+        "width": 58.234375,
+        "height": 30.015625
+      }
+    },
+    "trainClosed": {
+      "tag": "button",
+      "text": "Train",
+      "ariaLabel": "Train",
+      "class": "svelte-9g2j90",
+      "insideDialog": false,
+      "dialog": null,
+      "outline": "solid 4px rgb(170, 66, 0)",
+      "rect": {
+        "x": 169,
+        "y": 783,
+        "width": 52,
+        "height": 52
+      }
+    }
+  },
+  {
+    "label": "keyboard-settings-sheet",
+    "settingsOpen": {
+      "tag": "h2",
+      "text": "Color scheme",
+      "ariaLabel": null,
+      "class": "svelte-185xwm9",
+      "insideDialog": true,
+      "dialog": "Color scheme",
+      "outline": "none 3px rgb(37, 48, 31)",
+      "rect": {
+        "x": 20,
+        "y": 88.515625,
+        "width": 162.546875,
+        "height": 30.015625
+      }
+    },
+    "settingsClosed": {
+      "tag": "a",
+      "text": "Color scheme Sage light",
+      "ariaLabel": null,
+      "class": "svelte-1i19ct2",
+      "insideDialog": false,
+      "dialog": null,
+      "outline": "solid 4px rgb(71, 102, 69)",
+      "rect": {
+        "x": 40,
+        "y": 806.546875,
+        "width": 310,
+        "height": 52
+      }
+    },
+    "urlAfterEscape": "http://localhost:4173/settings"
+  },
+  {
+    "label": "reduced-motion-train-sheet",
+    "reduced": {
+      "transitionDuration": "0s",
+      "animationDuration": "1e-05s",
+      "scrollBehavior": "auto",
+      "focus": true
+    }
+  }
+]

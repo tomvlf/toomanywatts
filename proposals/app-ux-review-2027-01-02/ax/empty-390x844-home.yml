@@ -1,0 +1,28 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Main":
+  - list:
+    - listitem:
+      - link "Home":
+        - /url: /
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - button "Train"
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+- main:
+  - region "Today":
+    - heading "Your first ride" [level=1]
+    - paragraph: No plan needed
+  - button "Start"
+  - button "Pick one"
+  - link "Goal Make a plan":
+    - /url: /coach
+  - link "Old rides Add them":
+    - /url: /settings#import
