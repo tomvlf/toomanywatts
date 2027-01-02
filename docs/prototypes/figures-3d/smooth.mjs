@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Checks that the picture moves without jumps, and how long one picture takes on a slow phone.
-// Usage: node smooth.mjs <goal>. Prints the largest step between two pictures beside the usual one.
+// Usage: node smooth.mjs <page folder> <goal>. Prints the largest step between two pictures beside the usual one.
 import { chromium } from '@playwright/test';
-const goal = process.argv[2];
+const [folder, goal] = process.argv.slice(2);
 const browser = await chromium.launch({
 	// With the computer's own graphics chip, as a phone has one too.
 	channel: 'chromium',
 	args: ['--enable-gpu', '--use-angle=gl', '--ignore-gpu-blocklist']
 });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-await page.goto(new URL('index.html', import.meta.url).href);
+await page.goto(new URL(`../${folder}/index.html`, import.meta.url).href);
+// The page marks the goal it shows once its pictures are loaded.
+await page.waitForSelector('#goals button[aria-pressed=true]');
 await page.click(`[data-id=${goal}]`);
 const jumps = await page.evaluate(() => {
 	const pull = document.querySelector('.pull');

@@ -11,10 +11,10 @@ const bundle = await rolldown({
 });
 const { output } = await bundle.generate({ format: 'es' });
 const font = readFileSync(here('../home/figtree.woff2')).toString('base64');
-/** The frames of the swimmers and rowers, drawn by body/bake.mjs. */
+/** The frames of the swimmers and rowers, drawn by ../figures-3d/bake.mjs. */
 const frames = ['swimmer-man', 'swimmer-woman', 'rower-man', 'rower-woman']
 	.map((name) => {
-		const bytes = readFileSync(here(`${name}.webp`)).toString('base64');
+		const bytes = readFileSync(here(`../figures-3d/${name}.webp`)).toString('base64');
 		return `<script type="text/plain" id="${name}">data:image/webp;base64,${bytes}</script>`;
 	})
 	.join('\n');

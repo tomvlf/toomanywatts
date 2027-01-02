@@ -3,8 +3,8 @@
 // stand where the weeks are, small ones show the way between them, and the shore of the goal comes
 // closer. Everything lies where the app's own road (road.ts) puts it and is painted on one canvas in
 // one go, without rounding, so nothing can lag behind or jump.
-import { sprite, paintArt } from './paint.js';
-import { FIGURES } from './figures.js';
+import { sprite, paintArt } from '../figures-3d/paint.js';
+import { FIGURES } from '../figures-3d/figures.js';
 import { outdoorPool } from './pool.js';
 import { sailboat, rescue, fish, marker } from './boats.js';
 import { D } from '../../../src/lib/ui/art/draw.js';
@@ -767,5 +767,13 @@ export function waterRoad(
 				};
 			}
 		: null;
-	return { draw, lane, swims, label, spot };
+	return {
+		draw,
+		lane,
+		label,
+		spot,
+		// Where the sign of this week stands: clear of the hands, or beside the stern.
+		sign: swims ? { clear: 20, below: 0 } : { clear: 6, below: wide ? 84 : 64 },
+		colors: { '--on-sky': night ? '#fff' : '#12344f' }
+	};
 }

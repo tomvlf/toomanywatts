@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The one in the water: the frames of one front crawl or one rowing stroke, drawn from a body in 3D
-// by body/bake.mjs.
+// The one who moves: the frames of one stroke or one stride, drawn from a body in 3D by bake.mjs.
 
 /**
  * For each figure: how many frames there are and how they lie in the picture, the box of a frame in cm
@@ -9,7 +8,9 @@
  */
 export const FIGURES = {
 	swimmer: { frames: 32, columns: 8, box: [-76, -58, 152, 156], strokes: 1.5 },
-	rower: { frames: 28, columns: 4, box: [-268, -142, 536, 286], strokes: 1.25 }
+	rower: { frames: 28, columns: 4, box: [-268, -142, 536, 286], strokes: 1.25 },
+	cyclist: { frames: 24, columns: 8, box: [-46, -188, 92, 200], strokes: 2 },
+	runner: { frames: 24, columns: 8, box: [-46, -186, 92, 208], strokes: 2 }
 };
 
 /** Reads the frames of a figure, also at half size for the ones further away. */

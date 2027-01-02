@@ -4,10 +4,21 @@
 <script type="module">
 import { swimmer } from './swimmer-joints.js';
 import { rower } from './rower-joints.js';
-const FIGURES = { swimmer, rower };
-const read = async (name) => (await fetch(name)).text();
+import { athlete, cat, cyclist, runner, tail } from './land-joints.js';
+const FIGURES = { cat, tail, swimmer, rower, cyclist, runner, ride: athlete(0), run: athlete(1), swim: athlete(2), row: athlete(3) };
+const SPORTS = ['ride', 'run', 'swim', 'row'];
+/** The pieces of code that make a figure, in order. */
+const code = (figure) => {
+	const sport = SPORTS.indexOf(figure);
+	if (sport >= 0) return ['common', 'person', 'clothes', 'athlete'];
+	if (figure === 'cyclist' || figure === 'runner') return ['common', 'person', 'clothes', figure];
+	return ['common', figure === 'tail' ? 'cat' : figure];
+};
 const text = {};
-for (const name in FIGURES) text[name] = (await read('common.glsl')) + (await read(`${name}.glsl`));
+for (const figure in FIGURES)
+	text[figure] = (await Promise.all(code(figure).map(async (part) => (await fetch(`${part}.glsl`)).text())))
+		.join('\n')
+		.replace('precision highp float;', `precision highp float;\n#define OUTFIT ${SPORTS.indexOf(figure)}`);
 /** Draws `count` frames of one stroke under each other in `columns` columns, `k` pixels per cm. */
 window.bake = (figure, who, count, columns, k, first = 0, step = 1 / count, fine = 3) => {
 	const { box: BOX, period, at: moment } = FIGURES[figure];
