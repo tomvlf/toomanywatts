@@ -1,6 +1,7 @@
 # App UX review — 2027-01-02
 
-Status: read-only review; no application source was changed and nothing was committed or pushed.
+Status: read-only review; no application source was changed. The main findings were checked again
+against the code on 2027-01-02 and corrected: see [Corrections](#corrections-after-a-second-check).
 Reviewed commit: `dbac24d3` on `platform/app-ux-review`, in the isolated `tmw-app-ux-review` worktree.
 `origin/main` was two commits ahead (`9b153ba4`, PR #113); those commits only change a Coach
 training-days note and its test and are not covered by this review. The main checkout stayed clean.
@@ -9,7 +10,8 @@ Question: where does the app's current UX conflict with its own design rules, ac
 or data-honesty constraints, and what should be improved first?
 
 Raw evidence: [main measurements](measurements.json), [targeted measurements](targeted.json),
-[keyboard and focus](keyboard.json), [screenshots](shots/), [accessibility-tree snapshots](ax/).
+[keyboard and focus](keyboard.json), [screenshots](shots/) (only the ones linked below; the probes make
+the others again), [accessibility-tree snapshots](ax/).
 Probes: [review.spec.ts](review.spec.ts), [targeted.spec.ts](targeted.spec.ts), [audit.ts](audit.ts).
 
 ## Verdict
@@ -20,69 +22,105 @@ sheet CSS works, and sampled missing sensor readings use `--`. The main problems
 
 The highest-impact findings are:
 
-1. **Some failure paths present invented or healthy-looking information instead of an honest unknown.**
-   Home can draw placeholder workout hills after a failed read; Settings can show a healthy Intervals.icu
-   wire when sync status could not be read.
-2. **AI Settings can transmit the API key on opening the panel or leaving the key field, without an
+1. **The library workout player mislabels ramp phases.** The browser trace shows six warm-up pieces followed
+   by `Interval 1 of 6` for a workout whose source prescribes three intervals. By the same rule about 47% of
+   the library numbers at least one warm-up or cool-down piece as an interval (finding 6).
+2. **Two ride states remove controls.** Landscape hides the only touch intensity/resistance/slope slider and
+   shrinks Pause to 72 px; the replacement that was planned for it was never built (finding 4). After the
+   prescribed steps only Finish remains and Space no longer pauses; that one follows the approved plan, so it
+   needs a decision (finding 5).
+3. **Home can draw a workout shape that no data supports**, after a failed read and also for a ride done
+   without a planned session (finding 1).
+4. **AI Settings can transmit the API key on opening the panel or leaving the key field, without an
    explicit model-list action.** The destination is the approved Mistral origin; the problem is the
-   automatic trigger and the disclosure's description of the request.
-3. **Two ride states remove controls the design says must remain available.** Landscape hides the only
-   touch intensity/resistance/slope slider and shrinks Pause to 72 px; after the prescribed steps, only
-   Finish remains and Space no longer pauses.
-4. **200% text causes systemic loss of content and function** across shared navigation and multiple pages.
-5. **The library workout player mislabels ramp phases.** The browser trace shows six warm-up pieces followed
-   by `Interval 1 of 6` for a workout whose source prescribes three intervals.
+   automatic trigger and the disclosure's description of the request (finding 3).
+5. **200% text causes systemic loss of content and function** across shared navigation and multiple pages
+   (finding 7).
 
 Evidence labels below are deliberate: **Browser** means reproduced in Chromium with a capture or
 measurement; **Source** means the code path was verified but the state was not triggered in the browser;
 **Suggestion** means a design improvement rather than a confirmed defect.
 
-## P0 — data honesty and consent
+## Corrections after a second check
 
-### 1. Home can invent a workout shape and hide the read failure — Source
+The finding numbers are unchanged. What changed:
+
+- **Finding 1** stays, with a lower priority (P1) and a corrected cause: what is invented is the effort, and the
+  hard-coded 60 minutes has no visible effect. A more common case was added: a ride without a planned session.
+- **Finding 2** is withdrawn. The solid line means "data may flow", not "sync is healthy", and the failure it
+  describes already shows its reason on the card.
+- **Finding 3** stays, from P0 to P1: the key goes only to the origin that the disclosure names.
+- **Finding 4** stays, with its history: the plan had a replacement for the slider that was never built.
+- **Finding 5** is a design decision, not a defect: the approved plan shows only Finish.
+- **Finding 6** is much larger than one workout and moves to the front.
+- **Finding 14**, stacked Coach sheets: the Coach plan chose this, so it needs a decision.
+
+Checked again in the code and the key screenshots: findings 1 to 8, 10, 12, 15, 17 and 18 in their main points, and
+parts of 9, 11, 13, 14 and 16. Not checked again: finding 19. The browser probes were not run a second time.
+
+### Open decisions for the owner
+
+1. **Should Pause stay beside Finish after the last step (finding 5)?** Advice: yes. The ride is still
+   recording and Finish cannot be undone.
+2. **May Coach sheets open on top of each other (finding 14)?** Advice: yes, and write the exception in
+   `docs/DESIGN.md`.
+
+## Data honesty and consent
+
+No finding here is P0 any more.
+
+### 1. Home can invent a workout shape and hide the read failure — P1, Source
 
 `plannedWorkoutReader()` converts a failed workout read to `{ title: null, blocks: null }`
 (`src/lib/planned-workout.ts:29-34`). Home then:
 
-- adds today's workout with a hard-coded `60` minutes (`src/routes/+page.svelte:214`);
-- substitutes `0.56`/`0.6` effort hills when steps are unknown
-  (`src/lib/contexts/app-shell/ui/home/day-view.ts:63-68`,
-  `src/lib/contexts/app-shell/ui/home/hills.ts:226`,
-  `src/routes/+page.svelte:504-508`);
+- substitutes one low hill at `0.6` effort when the steps are unknown
+  (`src/lib/contexts/app-shell/ui/home/day-view.ts:67-68`, `src/routes/+page.svelte:504-506`);
 - discards hill/athlete failures with `.catch(() => {})` (`src/routes/+page.svelte:263`) and ignores
   threshold-read failures in `readAthlete()` (`:225-233`).
 
-The hard-coded hour affects the fallback hill when the profile is unavailable; successful profiles use
-their actual steps. Nevertheless, an unreadable workout can look like a real moderate-intensity or
-one-hour session, with no error or `--`. That conflicts with AGENTS.md constraint 4 and DESIGN's
-“The data draws it” and offline-honesty rules (`docs/DESIGN.md:154-155`, `:309-323`).
+**Also without any failure:** a day with a ride but without a planned session always gets the hill of easy riding,
+`0.56` (`EASY_HOUR`, `day-view.ts:64`, `:117`, `:166`; the small lands of the week, `src/routes/+page.svelte:507-508`),
+however hard the ride was.
 
-**Recommendation:** preserve the error and `null` through the view model. Omit the unknown shape, show
-`--` plus the cause and a retry/next step, and use the actual session or workout duration. Never use a
-plausible effort value as a substitute for a failed read. Add a failed-profile browser test that asserts
-both the honest text and the absence of a fabricated hill.
+The invented part is the effort, not the length. One hill fills the picture whatever its minutes: drawn with 60
+and with 180 minutes the picture is the same, with `0.56` and `0.7` it is not. So the hard-coded `60` in
+`EASY_HOUR` and at `src/routes/+page.svelte:214` has no visible effect.
 
-### 2. Settings can show healthy two-way sync when sync status is unknown — Source
+An unreadable workout, or a hard ride outside the plan, can therefore look like a real easy or moderate session,
+with no error or `--`. That conflicts with AGENTS.md constraint 4 and DESIGN's “The data draws it” and
+offline-honesty rules (`docs/DESIGN.md:154-155`, `:309-323`).
 
-A failed `syncStatus()` becomes `sync = null` (`src/routes/settings/+page.svelte:222-226`).
-`intervalsCard()` then maps a connected account with null sync to `{ on: true, text: "…both ways" }`
-(`src/lib/ui/settings/live-values.ts:131-140`), and `FlowCard` draws that as a solid wire
-(`src/lib/ui/settings/FlowCard.svelte:35-40`).
+**Recommendation:** preserve the error and `null` through the view model. Omit the unknown shape and show `--` plus
+the cause and a retry/next step. Draw a ridden day from the effort of the ride itself, or without a hill when that
+is unknown. Never use a plausible effort value as a substitute. Add a failed-profile browser test that asserts both
+the honest text and the absence of a fabricated hill.
 
-**Recommendation:** keep the failed `Result`, render an explicit unknown/problem state with cause and
-retry, and draw the healthy solid wire only when current status is known healthy. Test connected +
-failed status separately from connected + healthy and disconnected states.
+### 2. Settings line while the sync status is unknown — withdrawn
 
-### 3. AI Settings fetches models automatically with the key — Source; no request executed in this review
+The first version said that a connected account shows a healthy two-way sync when its status could not be read.
+The code path exists (`src/routes/settings/+page.svelte:222-226`, `src/lib/ui/settings/live-values.ts:131-140`),
+but the conclusion was wrong:
+
+- the line is solid “when data may flow” (`src/lib/contexts/app-shell/CONTEXT.md:70`), and the words on the card
+  name what is exchanged; neither says that the last sync worked;
+- the connection and the sync status are read from the same browser storage by the same function
+  (`connection.local.ts:68-83`), so when storage is blocked the connection read fails too, and the card shows
+  that reason.
+
+What is left is small: a damaged status entry counts as missing (`:80`), so an earlier sync error disappears from
+the card until the next sync. No work is proposed.
+
+### 3. AI Settings fetches models automatically with the key — P1, Source; no request executed in this review
 
 Opening AI Settings with a saved connection calls `fetchModels()` (`AiSettings.svelte:67-75`), and
 leaving a typed key field calls it on blur (`:180-188`). `ListAiModels` reads the raw or saved key
 (`src/lib/contexts/ai-chat/application/use-cases/ListAiModels.ts:27-36`), and the real catalog requests
 `/models` with that key (`src/lib/contexts/ai-chat/infrastructure/gateways/mistral.ts:269-274`).
 
-The origin is approved. The UX/consent problem is that merely opening the panel or blurring the field
-can send the credential without a deliberate **List models** action. The general disclosure describes
-question/chat/attachment contents, not this automatic key-only request and its triggers
+The origin is approved and the disclosure names it. The UX/consent problem is that merely opening the panel or
+blurring the field can send the credential without a deliberate **List models** action. The general disclosure
+describes question/chat/attachment contents, not this automatic key-only request and its triggers
 (`src/lib/contexts/ai-chat/ui/messages/en.ts:38-44`).
 
 **Recommendation:** remove automatic and blur fetching. Require an explicit **List models** or
@@ -107,12 +145,17 @@ The cause is the short-container rule at `LiveRecord.svelte:928-976`: `.vol { di
 virtual shifting, slope has no other touch difficulty control. This conflicts with
 `docs/DESIGN.md:71`, `:104`, and `:360-372`.
 
-**Recommendation:** let the disc yield first, keep the slider visible, and keep the main button at least
-80 px. Add landscape tests for workout, free-ride resistance, and course slope—not only canvas/title/Pause
-visibility. The existing ride spec checks 48 px buttons only at the default viewport
-(`e2e/ride-record.spec.ts:349-361`).
+The [cockpit plan](../ride-record-cockpit/README.md) saw this coming: its section 6 puts “Intensity, or Slope
+felt” in the pause panel's options “only where the screen has no room for the slider (a phone on its side)”.
+That row was never built (`src/routes/player/RideOptions.svelte` has no intensity), so on its side a phone has
+no touch control for it at all.
 
-### 5. After the last step, Pause and keyboard pause disappear while the ride continues — Browser + Source
+**Recommendation:** let the disc yield first, keep the slider visible, and keep the main button at least 80 px. This
+is better than building the planned row, because DESIGN allows no menu during an interval. Add landscape tests for
+workout, free-ride resistance, and course slope—not only canvas/title/Pause visibility. The existing ride spec
+checks 48 px buttons only at the default viewport (`e2e/ride-record.spec.ts:349-361`).
+
+### 5. After the last step, Pause and keyboard pause disappear while the ride continues — decision needed, Browser + Source
 
 The probe skipped through all 21 displayed steps. At `Workout done`:
 
@@ -127,11 +170,16 @@ Pause action with Finish and removes the other buttons; `ride-session.svelte.ts:
 workout to its own keyboard handler. DESIGN says the ride continues after the last step and that
 pause/resume/finish and Space must remain available (`docs/DESIGN.md:360-372`, `:802-803`).
 
-**Recommendation:** keep Pause beside Finish and make Space pause in the done state, or explicitly change
-the design if this exception is intended. Update the done-state unit expectation at
-`live-view.test.ts:429-442` and add a post-done keyboard/browser test.
+This is not a mistake in the build: the approved [cockpit plan](../ride-record-cockpit/README.md) says for
+“Workout over” that there are no step buttons and that the large button is Finish. The plan and DESIGN's general
+rule disagree, so the owner decides.
 
-### 6. Library ramps lose their phase and produce misleading interval labels — Browser + Source
+**Recommendation:** keep Pause beside Finish and make Space pause in the done state. The ride is still recording,
+and Finish cannot be undone: it ends the recording (`ride-session.svelte.ts:320-336`). If the plan stands, write the
+exception in DESIGN. With Pause, update the done-state unit expectation at `live-view.test.ts:429-442` and add a
+post-done keyboard/browser test.
+
+### 6. Library ramps lose their phase and produce misleading interval labels — first to fix, Browser + Source
 
 For `sweet_spot_3x12min-3min_90pct_60min`, the source ZWO prescribes a 9-minute warm-up, **3 ×**
 12-minute intervals with 3-minute recoveries, and a 6-minute cool-down. Ramps become one-minute steps,
@@ -145,6 +193,12 @@ drops the original warm-up/main/cool-down phase (`src/lib/contexts/workouts/doma
 `stepRoles()` then infers roles from effort. In this trace, the last three one-minute warm-up pieces are
 called intervals 1–3, the three real main-set intervals become 4–6, and the final recovery plus the six
 real cool-down pieces produce seven `Cool-down` titles.
+
+**Size.** 3,862 of the 4,063 library workouts contain a ramp. Applying the rule of `stepRoles()` to every source
+file (ramps in 60-second pieces, work from the middle of the lowest and highest target) gives about **1,929
+workouts (47%)** in which at least one warm-up or cool-down piece is numbered as an interval. This is a
+calculation, not a browser run; for the workout above it gives the same three pieces as the trace. The activity
+page (`sheet-rows.ts:249`) and the ride review (`ride-review.ts:90`) use the same rule.
 
 **Recommendation:** preserve section/phase metadata through conversion and profiling. The 60-second ERG
 expansion can remain an implementation detail, but labels should say which warm-up/cool-down piece is
@@ -181,7 +235,8 @@ a wider viewport.
 remove px-capped font formulas; allow wrapping and compact spacing; make any horizontal scroller visibly
 discoverable. Add root-20/root-32 browser tests for overflow, clipping, overlap, and primary-action access
 in English, French, and Dutch. This is a WCAG 1.4.4-scale issue, not cosmetic polish. The already
-documented Calendar 125% small-phone fallback in `proposals/no-scroll-screens` is not reflagged here.
+documented Calendar 125% small-phone fallback in `proposals/no-scroll-screens` is not reflagged here. It is the
+largest job in this review and needs its own plan.
 
 ### 8. Home's accessible alternative omits workout facts and misnames the selected day — Source
 
@@ -283,7 +338,9 @@ different navigation.
   [measurements](targeted.json). Hide them until connected or make the unavailable state and next action
   unmistakable (`ChatPage.svelte:252`, `:575-589`).
 - Coach explicitly allows sheets to stack (`src/routes/coach/+page.svelte:101`) and opens another sheet
-  without closing the first (`:685`), contrary to DESIGN rule 2. Close the opener before opening the next.
+  without closing the first (`:685`), contrary to DESIGN rule 2. The Coach plan chose this on purpose
+  (`proposals/coach-pull-the-road/README.md:321-322`, “closing one shows the one below”). Decision needed: keep it
+  and write the exception in DESIGN, which is the advice, or close the opener before opening the next.
 - Calendar Undo expires after six seconds; extension is only `onpointerenter`/`onfocusin`
   (`CalendarPage.svelte:207`, `:358-365`), which does not help touch users. Keep it until the next action
   or provide an explicit dismiss/longer touch-friendly timeout.
@@ -369,13 +426,17 @@ evidence is distinguished from these static examples.
 
 ## Recommended implementation order
 
-1. **Trust and consent first:** findings 1–3. Add failure-injection and network-spy tests before changing UI.
-2. **Ride safety and training meaning:** findings 4–6. Restore controls, then correct phase metadata/labels.
-3. **Accessibility as a shared system:** findings 7–10. Fix nav/type/target patterns once, then apply them
-   across pages; add the Home text alternative and Coach partial-error state.
-4. **Interaction reliability:** findings 11–16. Cover navigation races, real-link behavior, visible loading,
-   offline reasons, permission recovery, reduced-motion JavaScript, and touch undo.
-5. **Polish with tests:** findings 17–19. Copy, unknown stubs, artwork bounds, and the shared type scale.
+1. **Ramp labels:** finding 6.
+2. **Landscape ride:** finding 4, the slider and the size of Pause.
+3. **Pause after the last step:** finding 5, once the owner has decided.
+4. **Honest hills and the AI key:** findings 1 and 3. Add failure-injection and network-spy tests before
+   changing UI.
+5. **Coach partial error and Home's text alternative:** findings 10 and 8.
+6. **Large text, as a project of its own:** finding 7, with the type scale of 19 and the targets of 9. Fix
+   nav/type/target patterns once, then apply them across pages.
+7. **The rest in small batches:** findings 11 to 18. The small looping loading marks of 15 come last.
+
+Finding 2 is withdrawn and needs no work.
 
 ## Method and scope
 
