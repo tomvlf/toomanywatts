@@ -208,6 +208,19 @@ describe('dayNote', () => {
 		);
 	});
 
+	it('says the training days are unknown only when no plan field holds them', async () => {
+		const easy = session({ intensity: 'easy' });
+		const input = { sessions: [easy], decision: { session: easy } };
+		const imported = await day({ ...input, plan: { availability: [] } });
+		expect(dayNote(imported, quiet)?.text).toContain('came without your training days');
+		// A plan for an event keeps its days apart, without minutes.
+		const event = await day({
+			...input,
+			plan: { planningMode: 'goal-directed', availability: [], goalDays: [{ weekday: 6 }] }
+		});
+		expect(dayNote(event, quiet)).toBeNull();
+	});
+
 	it('ignores a check-in of another day and one without every answer', async () => {
 		const easy = session({ intensity: 'easy' });
 		const ready = await day({ sessions: [easy], decision: { session: easy } });
