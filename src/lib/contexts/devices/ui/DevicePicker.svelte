@@ -4,6 +4,7 @@
 The Devices part of Settings: connect, test, disconnect and forget devices.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { settled } from '$lib/shared-kernel/types';
 	import { onMount } from 'svelte';
 	import { devices } from '$lib/composition';
@@ -158,8 +159,8 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 				<strong>{row.device?.name ?? m.protocols[row.protocol]}</strong>
 				<ConnectionBadge {row} />
 			</header>
-			{#if row.error}<p role="alert">{row.error}</p>{/if}
-			{#if row.notice}<p role="status">{row.notice}</p>{/if}
+			{#if row.error}<p role="alert">{phrase(row.error)}</p>{/if}
+			{#if row.notice}<p role="status">{phrase(row.notice)}</p>{/if}
 			{#if row.protocol === 'obc'}
 				<p class="reason">{m.buttons_only}</p>
 			{:else}<dl>
@@ -214,7 +215,7 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 	{:else if rows.some((row) => row.state === 'connected' && row.device?.kind === 'trainer')}
 		<p>{m.telemetry_only}</p>
 	{/if}
-	<p role="status">{message}</p>
+	<p role="status">{phrase(message)}</p>
 	{#if help}<p class="help">{help}</p>{/if}
 
 	{#if saved.length}
@@ -224,7 +225,7 @@ The Devices part of Settings: connect, test, disconnect and forget devices.
 				{const retired = $derived(retiredProtocolNotice(device.protocol))}
 				<li>
 					<span>{device.name} <small>{m.protocols[device.protocol] ?? '--'}</small></span>
-					{#if retired}<p class="help">{retired}</p>{/if}
+					{#if retired}<p class="help">{phrase(retired)}</p>{/if}
 					<button onclick={() => forget(device.id)}>{m.forget}</button>
 				</li>
 			{/each}

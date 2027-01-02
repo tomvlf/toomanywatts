@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { resolve } from '$app/paths';
 	import { formatClock } from '$lib/shared-kernel/units';
 	import type { RunStep, WorkoutLap } from '../../../riding/application/dto';
@@ -101,7 +102,7 @@
 	<p>
 		{name ?? '--'}: {lapsTakeaway(laps, stats, steps)}
 	</p>
-	{#if problem}<p class="muted">{problem}</p>{/if}
+	{#if problem}<p class="muted">{phrase(problem)}</p>{/if}
 	<div class="table-wrap">
 		<table>
 			<caption class="sr-only">
@@ -146,7 +147,7 @@
 	{#if previous}
 		<p class="muted">
 			{m.last_time}: <a href={resolve('/activity/[id]', { id: previous.id })}>{previous.when}</a>
-			{#if previous.error}· {previous.error}{/if}
+			{#if previous.error}· {phrase(previous.error)}{/if}
 		</p>
 	{/if}
 </section>

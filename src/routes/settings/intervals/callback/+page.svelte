@@ -7,6 +7,7 @@ is read or awaited, so the single-use code never sits in the URL, the history or
 referrer. The flow itself runs in CompleteOAuthConnect; this page only shows its outcome.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { integrations } from '$lib/composition/integrations';
@@ -56,7 +57,7 @@ referrer. The flow itself runs in CompleteOAuthConnect; this page only shows its
 		<p role="status">{status}</p>
 		<p><a href={resolve('/settings')}>{m.callback_back}</a></p>
 	{:else if error}
-		<p role="alert">{error}</p>
+		<p role="alert">{phrase(error)}</p>
 		<p><a href={resolve('/settings')}>{m.callback_back}</a> {m.callback_try_again}</p>
 	{:else}
 		<p role="status">{status}</p>

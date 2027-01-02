@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatNumber } from '$lib/shared-kernel/format';
 	import { onMount } from 'svelte';
 	import { devices } from '$lib/composition';
@@ -156,7 +157,7 @@
 	<div class="row connect">
 		<ConnectAnyButton />
 	</div>
-	{#if message}<p class="row message" role="status">{message}</p>{/if}
+	{#if message}<p class="row message" role="status">{phrase(message)}</p>{/if}
 	{#if starting && choices}
 		{#if simulatorOffered}
 			<label class="row">
@@ -189,7 +190,7 @@
 				</div>
 			{/if}
 			{#if refusal?.field === 'course'}
-				<p class="row message" role="alert">{refusal.message}</p>
+				<p class="row message" role="alert">{phrase(refusal.message)}</p>
 			{/if}
 		{/if}
 		{#if shiftingOffered}
@@ -214,7 +215,7 @@
 				</div>
 			{/if}
 			{#if refusal?.field === 'weight'}
-				<p class="row message" role="alert">{refusal.message}</p>
+				<p class="row message" role="alert">{phrase(refusal.message)}</p>
 			{/if}
 		{/if}
 		<label class="row">
@@ -249,7 +250,7 @@
 			<input id="options-hr" type="number" min="1" bind:value={choices.hr} />
 		</div>
 		{#if refusal?.field === 'threshold'}
-			<p class="row message" role="alert">{refusal.message}</p>
+			<p class="row message" role="alert">{phrase(refusal.message)}</p>
 		{/if}
 	{:else}
 		{#if view && session.workout && controls.length}
@@ -257,7 +258,7 @@
 				<span>{m.trainer_holds}</span>
 				<input type="checkbox" checked={view.erg} onchange={toggleErg} />
 			</label>
-			{#if ergError}<p class="row message" role="alert">{ergError}</p>{/if}
+			{#if ergError}<p class="row message" role="alert">{phrase(ergError)}</p>{/if}
 		{/if}
 		{#if manual}
 			<div class="row">

@@ -8,6 +8,7 @@ import { sportId, type SportId } from '$lib/shared-kernel/sports';
 import { formatPace } from '$lib/shared-kernel/units';
 import type { Plan } from '../../domain/model';
 import { sportLabel } from '../dto';
+import { coachWords } from '../words';
 
 /** Heart rate at effort and decoupling of one planned sport; shown only, never planned on. */
 export type SportAerobic = Readonly<{ sport: SportId; signals: AerobicSignals }>;
@@ -26,6 +27,7 @@ export const planSports = (plan: Plan): readonly SportId[] => [
 /** "Ride FTP 247 W" when an estimate differs from the saved threshold; null when none does. */
 export function movedEstimate(view: ThresholdOverview): MovedEstimate | null {
 	const { suggestion, hrSuggestion, sport } = view;
+	const words = coachWords();
 	/** True when the estimate is clearly different from the value in use. */
 	const differs = (comparison: string | null | undefined) =>
 		!!comparison && comparison !== 'similar';
@@ -33,11 +35,11 @@ export function movedEstimate(view: ThresholdOverview): MovedEstimate | null {
 	if (suggestion && differs(suggestion.comparison))
 		parts.push(
 			view.unit === 'pace'
-				? `threshold pace ${formatPace(suggestion.value)}`
+				? words.threshold_pace(formatPace(suggestion.value))
 				: `FTP ${suggestion.value} W`
 		);
 	if (hrSuggestion && differs(hrSuggestion.comparison))
-		parts.push(`threshold heart rate ${hrSuggestion.value} bpm`);
+		parts.push(words.threshold_hr(hrSuggestion.value));
 	return parts.length ? { sport, text: `${sportLabel(sport)} ${parts.join(', ')}` } : null;
 }
 

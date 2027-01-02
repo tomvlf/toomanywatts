@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { settled, type Result } from '$lib/shared-kernel/types';
 	import { messages } from '../messages';
 
@@ -95,7 +96,7 @@
 			</button>
 		{/each}
 	</div>
-	{#if error}<p role="alert">{error}</p>{/if}
+	{#if error}<p role="alert">{phrase(error)}</p>{/if}
 </section>
 
 <style>

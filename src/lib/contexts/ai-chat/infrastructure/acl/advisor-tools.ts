@@ -8,6 +8,7 @@ import { addDaysToCalendarDay } from '$lib/shared-kernel/calendar-core';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import { EFFORT_NAMES, type Effort } from '$lib/shared-kernel/effort';
 import { formatDate } from '$lib/shared-kernel/format';
+import { unitWords } from '$lib/shared-kernel/locale';
 import { getSport, sportId, SPORTS } from '$lib/shared-kernel/sports';
 import type { AttachmentRef, Sent, ToolSchema } from '../../domain/model';
 import type {
@@ -114,7 +115,7 @@ export function inspectHandlers(deps: InspectDeps): Readonly<Record<string, Tool
 			const { from, to } = parsed.value;
 			return answer(deps.planCalendar(from!, to!), {
 				name: 'Your calendar',
-				detail: `${day(from!)} to ${day(to!)}`
+				detail: `${day(from!)} ${unitWords().to} ${day(to!)}`
 			});
 		},
 		list_workouts: async (args) => {

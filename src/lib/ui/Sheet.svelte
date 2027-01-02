@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	// The app's one panel (DESIGN.md "Shapes"): a real <dialog> with showModal(), a bottom sheet on
 	// phones and a side panel from 900 px. Title focused on opening, Escape and a tap beside it
 	// close it, and the browser returns focus to where it came from.
@@ -156,7 +157,7 @@
 		<svelte:boundary>
 			{@render children()}
 			{#snippet failed(error)}
-				<p role="alert">{m.sheet_failed(String(error))}</p>
+				<p role="alert">{phrase(m.sheet_failed(String(error)))}</p>
 			{/snippet}
 		</svelte:boundary>
 	</div>

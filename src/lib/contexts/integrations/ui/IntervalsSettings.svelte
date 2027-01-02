@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { resolve } from '$app/paths';
 	import { formatDate, formatDateTime } from '$lib/shared-kernel/format';
 	import { settled, type Result } from '$lib/shared-kernel/types';
@@ -251,7 +252,7 @@
 			{/if}
 		</dl>
 		{#if sync?.lastError && sync.lastError !== error}<p role="alert">
-				{syncProblem(sync.lastError)}
+				{phrase(syncProblem(sync.lastError))}
 			</p>{/if}
 		<div class="plan-actions">
 			<button type="button" onclick={() => pushPlan()} disabled={busy || !online}>
@@ -298,7 +299,7 @@
 	{/if}
 	<p role="status">{status}</p>
 	{#if daysWanted}<p><a href={resolve('/coach')}>{m.choose_days}</a></p>{/if}
-	<p role="alert">{syncProblem(error)}</p>
+	<p role="alert">{phrase(syncProblem(error))}</p>
 </div>
 
 <style>

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -97,7 +98,7 @@
 	{#if detail === null}
 		<p role="status">{m.opening_climb}</p>
 	{:else if !detail.ok}
-		<p role="alert">{m.couldnt_open_climb(detail.error)}</p>
+		<p role="alert">{phrase(m.couldnt_open_climb(detail.error))}</p>
 	{:else if !detail.value}
 		<p role="alert">{m.not_found}</p>
 	{:else}
@@ -125,7 +126,7 @@
 			{#if attempts === null}
 				<p role="status">{m.loading_attempt_history}</p>
 			{:else if !attempts.ok}
-				<p role="alert">{m.couldnt_load_attempts(attempts.error)}</p>
+				<p role="alert">{phrase(m.couldnt_load_attempts(attempts.error))}</p>
 			{:else if attempts.value.length === 0}
 				<p role="status">{m.no_attempts}</p>
 			{:else}

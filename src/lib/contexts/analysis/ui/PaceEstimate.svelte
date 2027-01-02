@@ -4,6 +4,7 @@
 Estimates the threshold pace from earlier runs. Nothing is saved until the athlete chooses it.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDate } from '$lib/shared-kernel/format';
 	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { SportId } from '$lib/shared-kernel/sports';
@@ -112,7 +113,7 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 					{m.save_pace(formatPace(item.paceSeconds, 100))}
 				</button>
 			{:else}
-				<p role="status">{estimates.css.error}</p>
+				<p role="status">{phrase(estimates.css.error)}</p>
 			{/if}
 		{:else}
 			<h4>{m.critical_speed}</h4>
@@ -123,7 +124,7 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 					{m.save_pace(formatPace(item.paceSeconds))}
 				</button>
 			{:else}
-				<p role="status">{estimates.criticalSpeed.error}</p>
+				<p role="status">{phrase(estimates.criticalSpeed.error)}</p>
 			{/if}
 
 			<h4>{m.test_30min}</h4>
@@ -151,7 +152,7 @@ Estimates the threshold pace from earlier runs. Nothing is saved until the athle
 			</button>
 		</div>
 	{/if}
-	{#if errorMessage}<p class="feedback" role="alert">{errorMessage}</p>{/if}
+	{#if errorMessage}<p class="feedback" role="alert">{phrase(errorMessage)}</p>{/if}
 	{#if successMessage}<p class="feedback" role="status" aria-live="polite">{successMessage}</p>{/if}
 </div>
 

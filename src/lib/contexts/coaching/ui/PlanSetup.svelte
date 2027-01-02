@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { flushSync, onMount, tick, untrack, type Snippet } from 'svelte';
 	import { addDaysToCalendarDay, epochToCalendarDay } from '$lib/shared-kernel/calendar-core';
 	import type { SportId } from '$lib/shared-kernel/sports';
@@ -695,12 +696,12 @@
 					</fieldset>
 					<div class="end">
 						{#if error || previewError}
-							<p role="alert">{error || previewError}</p>
+							<p role="alert">{phrase(error || previewError)}</p>
 						{:else}
 							<p role="status" aria-busy={updating}>
 								{outcome}
 							</p>
-							{#if growth}<p class="growth" role="status">{growth}</p>{/if}
+							{#if growth}<p class="growth" role="status">{phrase(growth)}</p>{/if}
 						{/if}
 						<button
 							type="button"
@@ -730,7 +731,7 @@
 	{/if}
 
 	<Sheet title={lacks.length ? lacksTitle : m.your_routes} bind:open={choosing}>
-		{#if routeError}<p role="alert">{routeError}</p>{/if}
+		{#if routeError}<p role="alert">{phrase(routeError)}</p>{/if}
 		{#if estimating}<p role="status">{m.estimating}</p>{/if}
 		{#if lacks.length}
 			<form class="know" onsubmit={know}>

@@ -10,6 +10,8 @@ import type { Messages } from './en';
 const p = pluralForms('fr');
 
 export const fr: Messages = {
+	zoom_in: 'Zoomer',
+	zoom_out: 'Dézoomer',
 	pages: {
 		home: 'Accueil',
 		coach: 'Coach',

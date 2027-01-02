@@ -137,6 +137,18 @@ export const fr: Messages = {
 	},
 
 	activities: 'Activités',
+	climb_data: 'Ascensions © les contributeurs d’OpenStreetMap (ODbL) ; CycleTrip, CC BY 4.0.',
+	climb_heights: 'Altitudes : Copernicus EU-DEM.',
+	band_names: {
+		'Recovery and endurance': 'Récupération et endurance',
+		'Active recovery': 'Récupération active',
+		Threshold: 'Seuil',
+		'VO2max and above': 'VO2 max et plus',
+		VO2max: 'VO2 max',
+		'Anaerobic capacity': 'Capacité anaérobie',
+		Neuromuscular: 'Neuromusculaire'
+	},
+	at: 'à',
 	activity: 'Activité',
 	no_activities: 'Aucune activité',
 	no_activities_period: 'Aucune activité sur cette période.',
@@ -543,7 +555,7 @@ export const fr: Messages = {
 	/** Map key, activity sheet and wellness check-in words. */
 	gradient: 'Pente',
 	scope_from: (x) => `À partir de ${x}`,
-	whole_activity: (activity) => `${activity} en entier`,
+	whole_activity: (activity) => (activity ? `Toute la ${activity}` : 'Toute l’activité'),
 	slide_along: (channel, activity) => `${channel} ; faire glisser pour suivre : ${activity}`,
 	slide_through: (channel, activity) => `${channel} ; faire glisser pour traverser : ${activity}`,
 	map_of: (title) => `Carte de ${title}`,

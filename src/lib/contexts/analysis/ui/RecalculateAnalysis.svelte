@@ -4,6 +4,7 @@
 Lets the athlete have numbers calculated again, for example after a rule in the app changed.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { RecalculationChoice, RecalculationOutcome } from '../application/dto';
 	import { messages } from './messages';
@@ -94,7 +95,7 @@ Lets the athlete have numbers calculated again, for example after a rule in the 
 			{busy ? m.starting : m.recalculate}
 		</button>
 	</form>
-	{#if errorMessage}<p role="alert">{errorMessage}</p>{/if}
+	{#if errorMessage}<p role="alert">{phrase(errorMessage)}</p>{/if}
 	{#if successMessage}<p role="status" aria-live="polite">{successMessage}</p>{/if}
 </section>
 

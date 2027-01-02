@@ -18,6 +18,7 @@ import {
 	type PlanCalendarSession,
 	type PlanCalendarWeek
 } from './plan-calendar';
+import { coachWords } from '../words';
 
 /**
  * What the calendar page draws: one month as Monday-to-Sunday weeks, every day a set of
@@ -96,17 +97,6 @@ export type ElsewhereItem = Readonly<{
 	/** Its Intervals.icu load; null when unknown. */
 	load: number | null;
 }>;
-
-/** What became of a workout, in words for a screen reader. */
-const STATE_WORD: Readonly<Record<CalendarItem['state'], string>> = {
-	done: 'done',
-	planned: 'planned',
-	held: 'held back',
-	open: 'not recorded',
-	missed: 'not done',
-	skipped: 'skipped',
-	elsewhere: 'planned in Intervals.icu'
-};
 
 /** The order items stand in a day: done, planned, the rest, elsewhere; then by key. */
 const GROUP = (state: CalendarItem['state']): number =>
@@ -282,6 +272,7 @@ export function calendarMonth(input: {
 }): readonly CalendarWeekView[] {
 	const { calendar, month, elsewhere } = input;
 	const today = calendar.today;
+	const words = coachWords();
 	const [year, monthNumber] = month.split('-').map(Number);
 	const first = `${month}-01`;
 	const last = `${month}-${String(new Date(Date.UTC(year, monthNumber, 0)).getUTCDate()).padStart(2, '0')}`;
@@ -328,16 +319,16 @@ export function calendarMonth(input: {
 			const parts = items.map(
 				(item) =>
 					`${item.name}, ${hours(item.minutes)}, ${
-						item.simulated && !item.session ? 'simulated' : STATE_WORD[item.state]
+						item.simulated && !item.session ? words.simulated : words.states[item.state]
 					}`
 			);
 			if (goal) parts.push(goal);
 			const empty =
 				planFirst != null && planLast != null && date >= planFirst && date <= planLast
-					? 'rest'
+					? words.rest
 					: date < today
-						? 'nothing recorded'
-						: 'nothing planned';
+						? words.nothing_recorded
+						: words.nothing_planned;
 			return {
 				date,
 				inMonth: date.slice(0, 7) === month,
@@ -375,14 +366,14 @@ export function calendarMonth(input: {
 		const unknown = plannedTotal.unknown + doneTotal.unknown;
 		const anyKnown = plannedTotal.known != null || doneTotal.known != null;
 		// Some durations unknown: the line says so. All unknown, or nothing counted: "--".
-		const suffix = anyKnown && unknown > 0 ? ` + ${unknown} unknown` : '';
+		const suffix = anyKnown && unknown > 0 ? words.plus_unknown(unknown) : '';
 		const text =
 			planned.length + done.length === 0 || !anyKnown
 				? '--'
 				: over
 					? side(doneTotal.known) + suffix
 					: current
-						? `${side(doneTotal.known)} of ${side(plannedTotal.known)}${suffix}`
+						? words.done_of(side(doneTotal.known), side(plannedTotal.known)) + suffix
 						: side(plannedTotal.known) + suffix;
 		const holds = planned.length + done.length > 0;
 		const primary = over ? doneTotal : plannedTotal;

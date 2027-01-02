@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDateTime } from '$lib/shared-kernel/format';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import { onMount } from 'svelte';
@@ -49,7 +50,7 @@
 <BackButton href={resolve('/activities')} />
 <h1 class="visually-hidden">{m.gps_track}</h1>
 {#if missing}
-	<p role="alert">{missing}</p>
+	<p role="alert">{phrase(missing)}</p>
 {:else if track}
 	<p>
 		{m.recorded_on_device(track.startedAt ? `, ${formatDateTime(track.startedAt)}` : '')}

@@ -5,6 +5,7 @@
 
 import type { GuardrailWarning } from '../../domain/goal-model';
 import { formatDate, hours } from '$lib/shared-kernel/format';
+import { coachWords } from '../words';
 
 /**
  * Pure: the one line under today's card, and the reasons in "Why this day".
@@ -43,44 +44,19 @@ export type HeldCause =
 /** The two values of a check-in that a line can name. */
 type CheckIn = Readonly<{ soreness: number | null; wellness: number | null }>;
 
-/** The note a fired check gives, by rule id. */
-const CHECK_LINES: Readonly<Record<string, (checkin: CheckIn | null) => string>> = {
-	'guardrail-soreness': (checkin) =>
-		checkin?.soreness == null
-			? 'You reported high soreness: keep today easy.'
-			: `Soreness ${checkin.soreness} of 7: keep today easy.`,
-	'guardrail-hooper-load': (checkin) =>
-		checkin?.wellness == null
-			? 'Your wellness score is high: keep today easy.'
-			: `Wellness score ${checkin.wellness} of 28: keep today easy.`,
-	'guardrail-hrv-below-baseline': () => 'HRV is below your usual: keep today easy.',
-	'guardrail-yesterday-hard': () => 'Yesterday was harder than planned: keep today easy.',
-	'guardrail-today-hard': () =>
-		'Recent training was harder than planned: keep the next hard day easy.',
-	'guardrail-high-zone-time': () => 'Many hard minutes in 48 h: keep the next hard day easy.',
-	'guardrail-high-session-rpe': () =>
-		'A recent session felt very hard: keep the next hard day easy.',
-	'guardrail-weekly-load-spike': () => 'Last week went well over plan.',
-	'guardrail-polarization-breach': () => 'Few easy minutes in the last 7 days.',
-	'guardrail-training-monotony': () => 'Your days are too much alike.'
-};
-
-/** The reason "Why this day" gives for a session a check held back, by rule id. */
-const HELD_REASONS: Readonly<Record<string, string>> = {
-	'guardrail-soreness': 'You reported high soreness.',
-	'guardrail-hooper-load': 'Your wellness score is high.',
-	'guardrail-hrv-below-baseline': 'HRV is below your usual.',
-	'guardrail-yesterday-hard': 'Yesterday was harder than planned.',
-	'guardrail-today-hard': 'Recent training was harder than planned.',
-	'guardrail-high-zone-time': 'You had many hard minutes in 48 h.',
-	'guardrail-high-session-rpe': 'A recent session felt very hard.'
-};
+/** The answer a check's line can name; null for every other check and when it was not given. */
+const answered = (ruleId: string, checkin: CheckIn | null): number | null =>
+	(ruleId === 'guardrail-soreness'
+		? checkin?.soreness
+		: ruleId === 'guardrail-hooper-load'
+			? checkin?.wellness
+			: null) ?? null;
 
 /** The note under today's card. First match wins. */
 export function coachNote(input: {
 	/** What kind of day it is. */
 	state: NoteState;
-	/** The sport today is about, as a word: "ride" or "run". */
+	/** The sport today is about, by its id. */
 	sport: string;
 	/** Launch or save failed message, if any. */
 	launchError?: string;
@@ -105,6 +81,7 @@ export function coachNote(input: {
 }): CoachNote | null {
 	const { state, sport, launchError, held, daysSinceLast, hasAny, warnings, checksFailed } = input;
 	const checkin = input.checkin ?? null;
+	const words = coachWords();
 	/** A note shown as a warning. */
 	const warn = (text: string): CoachNote => ({ tone: 'warn', text });
 
@@ -117,45 +94,43 @@ export function coachNote(input: {
 			return {
 				tone: 'muted',
 				text: held.skipped
-					? `You skipped this ${sport}.`
+					? words.skipped(sport)
 					: held.confirmed
-						? `You marked this ${sport} as missed.`
-						: `Counted as missed.`
+						? words.marked_missed(sport)
+						: words.counted_missed
 			};
 		if (held.kind === 'guardrail') {
-			const line = held.ruleId ? CHECK_LINES[held.ruleId] : undefined;
-			return warn(line ? line(checkin) : `A check held this ${sport} back.`);
+			const line = held.ruleId ? words.check_lines[held.ruleId] : undefined;
+			return warn(line ? line(answered(held.ruleId!, checkin)) : words.check_held(sport));
 		}
 		if (daysSinceLast != null && daysSinceLast > 7)
-			return warn(`No ${sport} recorded for ${daysSinceLast} days, so no hard ${sport} today.`);
-		if (!hasAny) return warn(`No ${sport}s recorded yet, so no hard ${sport} today.`);
-		return warn(`Not enough recent ${sport}s for a hard ${sport} today.`);
+			return warn(words.none_for_days(sport, daysSinceLast));
+		if (!hasAny) return warn(words.none_yet(sport));
+		return warn(words.too_few(sport));
 	}
 
 	// 3. A check that fired, in rule order.
-	const line = warnings
-		?.filter(({ status }) => status === 'warning')
-		.map(({ ruleId }) => CHECK_LINES[ruleId])
-		.find(Boolean);
-	if (line) return warn(line(checkin));
+	const fired = warnings?.find(
+		({ status, ruleId }) => status === 'warning' && words.check_lines[ruleId]
+	);
+	if (fired) return warn(words.check_lines[fired.ruleId]!(answered(fired.ruleId, checkin)));
 
 	// 4. The checks could not run.
-	if (checksFailed) return warn("Couldn't run today's checks.");
+	if (checksFailed) return warn(words.checks_failed);
 
 	// 5. A hard session the recorded training cannot confirm.
-	if (state === 'ride' && input.hardUnconfirmed)
-		return warn(`Little recent training recorded: take this ${sport} with care.`);
+	if (state === 'ride' && input.hardUnconfirmed) return warn(words.hard_unconfirmed(sport));
 
 	// 6. An imported plan stays as it is until the athlete chooses days again.
 	if (input.daysUnknown && state !== 'over' && state !== 'goal-day')
 		return {
 			tone: 'muted',
-			text: 'This plan came without your training days. Choose them under Change goal or days, so it can follow your training.'
+			text: words.days_unknown
 		};
 
 	// 7. Checked in today, nothing fired.
 	if (input.checkedInToday && checkin && (state === 'ride' || state === 'rest'))
-		return { tone: 'ok', text: 'Nothing stands in the way today.' };
+		return { tone: 'ok', text: words.all_clear };
 
 	return null;
 }
@@ -164,7 +139,7 @@ export function coachNote(input: {
 export function whyThisDay(input: {
 	/** What kind of day it is. */
 	state: NoteState;
-	/** The sport today is about, as a word: "ride" or "run". */
+	/** The sport today is about, by its id. */
 	sport: string;
 	/** The current week number (1-based). */
 	weekNumber: number;
@@ -197,52 +172,41 @@ export function whyThisDay(input: {
 }): WhyReason[] {
 	const { state, sport, weekNumber, plannedMinutes, doneMinutes, longest30Days } = input;
 	const reasons: string[] = [];
+	const words = coachWords();
 
 	if (state === 'ride') {
-		if (input.isHard)
-			reasons.push(
-				input.hardInWeek === 1
-					? `Week ${weekNumber} has one hard ${sport}, and this is it.`
-					: `Week ${weekNumber} has ${input.hardInWeek} hard ${sport}s.`
-			);
-		else if (input.isLong)
-			reasons.push(`Week ${weekNumber} has one long ${sport}, and this is it.`);
+		if (input.isHard) reasons.push(words.why_hard(weekNumber, input.hardInWeek, sport));
+		else if (input.isLong) reasons.push(words.why_long(weekNumber, sport));
 		if (input.daysSinceLastHard != null)
-			reasons.push(
-				`Your last hard ${sport} was ${input.daysSinceLastHard} ${input.daysSinceLastHard === 1 ? 'day' : 'days'} ago.`
-			);
+			reasons.push(words.last_hard(sport, input.daysSinceLastHard));
 		if (plannedMinutes != null && longest30Days != null && plannedMinutes <= longest30Days)
-			reasons.push(
-				`${hours(plannedMinutes)} is within your longest ${sport} of the last 30 days, ${hours(longest30Days)}.`
-			);
+			reasons.push(words.within_longest(hours(plannedMinutes), sport, hours(longest30Days)));
 	} else if (state === 'done') {
 		if (plannedMinutes != null && doneMinutes != null)
-			reasons.push(`Planned ${hours(plannedMinutes)}, done ${hours(doneMinutes)}.`);
-		if (!input.planChanged) reasons.push('The rest of the week stays as planned.');
+			reasons.push(words.planned_done(hours(plannedMinutes), hours(doneMinutes)));
+		if (!input.planChanged) reasons.push(words.rest_of_week);
 	} else if (state === 'rest') {
-		if (input.todayWeekday) reasons.push(`No ${sport} planned on ${input.todayWeekday}.`);
-		if (input.yesterdayWasHard) reasons.push(`Yesterday was your hard ${sport}.`);
-		if (input.longWeekday) reasons.push(`${input.longWeekday} is your long ${sport}.`);
+		if (input.todayWeekday) reasons.push(words.none_on_day(sport, input.todayWeekday));
+		if (input.yesterdayWasHard) reasons.push(words.yesterday_hard(sport));
+		if (input.longWeekday) reasons.push(words.day_is_long(input.longWeekday, sport));
 	} else if (state === 'held') {
 		const held = input.held ?? { kind: 'evidence' };
 		if (held.kind === 'missed')
 			reasons.push(
 				held.skipped
-					? `You skipped this ${sport}.`
+					? words.skipped(sport)
 					: held.confirmed
-						? `You marked this ${sport} as missed.`
-						: 'It was not recorded in time.'
+						? words.marked_missed(sport)
+						: words.not_in_time
 			);
 		else if (held.kind === 'guardrail')
-			reasons.push(
-				(held.ruleId && HELD_REASONS[held.ruleId]) || `A check held this ${sport} back.`
-			);
+			reasons.push((held.ruleId && words.held_reasons[held.ruleId]) || words.check_held(sport));
 		else {
 			if (input.lastDate)
-				reasons.push(`No ${sport} recorded since ${formatDate(input.lastDate, 'dayLong')}.`);
-			reasons.push(`Without enough recent ${sport}s the coach gives no hard ones.`);
+				reasons.push(words.none_since(sport, formatDate(input.lastDate, 'dayLong')));
+			reasons.push(words.no_hard_ones(sport));
 		}
-		if (!input.planChanged) reasons.push('The rest of your plan has not changed.');
+		if (!input.planChanged) reasons.push(words.plan_unchanged);
 	}
 	// not-started, goal-day, over: leave the row out.
 

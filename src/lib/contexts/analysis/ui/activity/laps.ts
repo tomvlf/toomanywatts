@@ -138,7 +138,7 @@ export function lapRows(
 			order,
 			step: `${lap.index + 1}${step ? ` ${phases[step.phase]}` : ''}`,
 			prescribed: step
-				? `${formatClock(step.seconds)} at ${targetLabel(step.from, step.to, ftp)}`
+				? `${formatClock(step.seconds)} ${messages().at} ${targetLabel(step.from, step.to, ftp)}`
 				: '--',
 			ridden: lap.seconds,
 			extendedBy: lap.extendedBy,

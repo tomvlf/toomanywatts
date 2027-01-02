@@ -121,7 +121,8 @@ when the athlete allowed that in Settings.
 		// Leaflet is a lazy chunk: the first-load budget stays untouched until a map is shown.
 		leaflet = await import('leaflet');
 		if (!container?.isConnected) return;
-		map = leaflet.map(container, { attributionControl: false, zoomControl: true });
+		map = leaflet.map(container, { attributionControl: false, zoomControl: false });
+		leaflet.control.zoom({ zoomInTitle: m.zoom_in, zoomOutTitle: m.zoom_out }).addTo(map);
 	});
 
 	onDestroy(() => {

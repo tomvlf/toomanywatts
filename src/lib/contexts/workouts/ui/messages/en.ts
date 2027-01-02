@@ -78,6 +78,11 @@ export const en = {
 
 	/** The library page and its sheets. */
 	library_title: 'Library',
+	/** What a search may look like, per sport; the search reads these words in every language. */
+	search_examples: {
+		ride: ['1 hour easy', '3x12', '30/30', '45 min vo2', 'over-unders'],
+		run: ['easy', 'long run', 'intervals', 'under 40 min']
+	} as Readonly<Record<string, readonly string[]>>,
 	search: 'Search',
 	yours: 'Yours',
 	create_workout: 'Create workout',

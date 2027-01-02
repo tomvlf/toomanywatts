@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { onMount, tick, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { innerHeight } from 'svelte/reactivity/window';
@@ -495,7 +496,7 @@
 			{#if status === 'reading'}
 				<p role="status">{m.reading_activities}</p>
 			{:else if status === 'failed'}
-				<p role="alert">{error}</p>
+				<p role="alert">{phrase(error)}</p>
 				<button type="button" onclick={() => ((status = 'reading'), void load())}>
 					{m.try_again}
 				</button>

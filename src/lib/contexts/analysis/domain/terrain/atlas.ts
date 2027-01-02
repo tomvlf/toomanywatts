@@ -5,7 +5,7 @@
 
 import { type ID, type Result } from '$lib/shared-kernel/types';
 import type { LatLng } from '$lib/shared-kernel/value-objects';
-import { areaOf, type Area } from './areas';
+import { areaName, areaOf, type Area } from './areas';
 import type { WorldBox } from './heatmap-overview';
 import { mercator } from './mercator';
 import { climbCategory, type ClimbCategory } from './stats';
@@ -176,6 +176,17 @@ export type DetectedHill = ClimbRides &
 /** The values of a climb that was never ridden. */
 const NEVER: ClimbRides = { rides: 0, bestMs: null, lastMs: null };
 
+/** The climb with its area named, and found, in the active language. */
+function inLanguage<T extends Pick<AtlasClimb, 'area' | 'words'>>(climb: T): T {
+	const name = climb.area && areaName(climb.area);
+	if (!climb.area || !name || name === climb.area.name) return climb;
+	return {
+		...climb,
+		area: { ...climb.area, name },
+		words: `${climb.words} ${plainWords(name)}`
+	};
+}
+
 /**
  * One list of climbs: every catalog climb once, with the rides over it, and every hill of the
  * athlete's own that no catalog climb names. A detected hill that a catalog climb names lends
@@ -197,7 +208,7 @@ export function joinAtlas(
 			if (!before || rides > before.rides) lent.set(namedClimbId, hill);
 		} else
 			own.push({
-				...shapeClimb(facts),
+				...inLanguage(shapeClimb(facts)),
 				rides,
 				bestMs,
 				lastMs,
@@ -208,7 +219,7 @@ export function joinAtlas(
 	}
 	return [
 		...catalog.map((climb) => ({
-			...climb,
+			...inLanguage(climb),
 			...(ridden.get(climb.id) ?? NEVER),
 			climbId: lent.get(climb.id)?.climbId ?? null,
 			own: false,

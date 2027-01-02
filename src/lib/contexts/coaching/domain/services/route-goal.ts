@@ -6,6 +6,7 @@
  */
 
 import type { ProfilePoint } from '$lib/shared-kernel/elevation-profile';
+import { getLocale, type Locale } from '$lib/shared-kernel/locale';
 import { speedFromPower } from '$lib/shared-kernel/road-model';
 import { err, ok, type Result } from '$lib/shared-kernel/types';
 import type { GoalRoute, GoalTemplate } from '../goal-model';
@@ -146,6 +147,12 @@ export function ownPace(ratios: readonly number[]): number {
  * hold it, so the AI advisor cannot ask for it either.
  */
 export const ROUTE_GOAL_ID = 'gpx-route';
+/** What the goal is called. */
+const ROUTE_NAMES: Record<Locale, string> = {
+	en: 'Your route',
+	fr: 'Votre itinéraire',
+	nl: 'Jouw route'
+};
 
 /** The goal of a plan for the athlete's own road, in the shape the planner knows. */
 function routeTemplate(route: GoalRoute): Result<GoalTemplate> {
@@ -159,7 +166,7 @@ function routeTemplate(route: GoalRoute): Result<GoalTemplate> {
 	return ok({
 		id: ROUTE_GOAL_ID,
 		version: 1,
-		name: 'Your route',
+		name: ROUTE_NAMES[getLocale()],
 		sport: 'ride',
 		stages: 1,
 		required: { weeklyMinutes, longestSessionMinutes, intensityMinutes, loadByMethod: [] }

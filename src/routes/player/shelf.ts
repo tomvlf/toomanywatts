@@ -4,6 +4,7 @@
  * it shows and what its play button starts. The loading is injected, so the assembly is unit
  * tested without a browser; a failed read costs only its own record and says why in one line.
  */
+import { libraryName } from '$lib/shared-kernel/library-name';
 import { formatNumber, hours } from '$lib/shared-kernel/format';
 import { climbedAlong } from '$lib/contexts/outdoor/application/dto';
 import type { CoachDecision } from '$lib/contexts/coaching/application/dto';
@@ -103,7 +104,7 @@ export function openedRecord(input: {
 	return {
 		id: `opened-${input.workoutId}`,
 		kind: 'workout',
-		name: input.name || input.workoutId,
+		name: libraryName(input.workoutId, input.name) || input.workoutId,
 		line: input.prescription
 			? hours(input.prescription.minutes)
 			: hours(planSeconds(input.plan) / 60),
@@ -132,7 +133,7 @@ export function todayRecord(input: {
 	return {
 		id: `today-${session.id}`,
 		kind: 'workout',
-		name: input.name || session.workoutId,
+		name: libraryName(session.workoutId, input.name) || session.workoutId,
 		line: messages().today_line(hours(session.minutes)),
 		sport: sportId(session.sport),
 		mode: 'indoor',

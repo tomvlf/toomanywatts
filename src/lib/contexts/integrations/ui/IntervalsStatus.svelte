@@ -7,6 +7,7 @@ with its progress bar — the same status the Intervals.icu panel shows, followe
 while the panel is open.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { formatDate, formatDateTime } from '$lib/shared-kernel/format';
 	import type { Result } from '$lib/shared-kernel/types';
 	import SettingRow from '$lib/ui/settings/SettingRow.svelte';
@@ -83,7 +84,7 @@ while the panel is open.
 			? m.plan_synced_value(formatDate(planSync.syncedAt), planSync.revision)
 			: '--'}
 	/>
-	{#if sync?.lastError}<p role="alert">{syncProblem(sync.lastError)}</p>{/if}
+	{#if sync?.lastError}<p role="alert">{phrase(syncProblem(sync.lastError))}</p>{/if}
 	{#if status}
 		<SettingRow
 			label={m.import_history}

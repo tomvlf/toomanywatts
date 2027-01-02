@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import ActivityMetrics from '$lib/contexts/app-shell/ui/ActivityMetrics.svelte';
 	import {
 		CURVE_WINDOW_DAYS,
@@ -79,7 +80,7 @@
 	{#if result?.ok && result.value.rows.length}
 		<SplitsTable length={result.value.length} rows={result.value.rows} power={watts} {strokes} />
 	{:else if result && !result.ok}
-		<p role="alert">{m.couldnt_compute_splits(result.error)}</p>
+		<p role="alert">{phrase(m.couldnt_compute_splits(result.error))}</p>
 	{/if}
 {/await}
 {#if leveled}

@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import {
 		PreviewSavedEffortFtp,
 		type SteadyFtpMethod
@@ -49,7 +50,7 @@
 	{:else if estimate?.ok}
 		<p role="status">FTP --</p>
 	{:else if estimate}
-		<p role="alert">{estimate.error}</p>
+		<p role="alert">{phrase(estimate.error)}</p>
 	{/if}
 </details>
 

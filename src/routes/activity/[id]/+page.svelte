@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import BackButton from '$lib/ui/BackButton.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -38,7 +39,7 @@
 	<div class="message">
 		<BackButton href={resolve('/activities')} />
 		<h1 class="visually-hidden">{m.activity}</h1>
-		{#if found}<p role="alert">{found.error}</p>{:else}<p role="status">{m.loading}</p>{/if}
+		{#if found}<p role="alert">{phrase(found.error)}</p>{:else}<p role="status">{m.loading}</p>{/if}
 	</div>
 {/if}
 

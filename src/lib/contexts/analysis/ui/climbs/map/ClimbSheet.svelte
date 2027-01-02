@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { resolve } from '$app/paths';
 	import { application } from '$lib/composition';
 	import { formatDate, formatNumber } from '$lib/shared-kernel/format';
@@ -190,7 +191,9 @@
 					bind:value={draft}
 				/>
 			</label>
-			{#if failed}<p id="climb-name-error" role="alert">{m.couldnt_save_name(failed)}</p>{/if}
+			{#if failed}<p id="climb-name-error" role="alert">
+					{phrase(m.couldnt_save_name(failed))}
+				</p>{/if}
 			<button class="go quiet" disabled={saving || !draft.trim() || draft.trim() === climb.name}>
 				{m.save_name}
 			</button>
@@ -209,7 +212,7 @@
 		<button class="go quiet wish" aria-pressed={climb.wished} aria-disabled={saving} onclick={wish}>
 			{climb.wished ? m.on_your_list : m.want_to_ride}
 		</button>
-		{#if failed}<p class="failed" role="alert">{failed}</p>{/if}
+		{#if failed}<p class="failed" role="alert">{phrase(failed)}</p>{/if}
 	{/if}
 	{#if climb.rides}
 		<dl class="duo">
@@ -223,7 +226,7 @@
 			</div>
 		</dl>
 		<h3>{m.your_times}</h3>
-		{#if times && !times.ok}<p role="alert">{times.error}</p>{/if}
+		{#if times && !times.ok}<p role="alert">{phrase(times.error)}</p>{/if}
 		<ol class="times">
 			{#each list as time (time.id)}
 				{const { activityId } = $derived(time)}

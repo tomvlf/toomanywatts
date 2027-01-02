@@ -9,7 +9,7 @@ import type { GuardrailWarning } from '../../domain/goal-model';
 import type { AuditEntry, DoneActivity, PlannedSession } from '../../domain/model';
 import { skippedByAthlete } from '../../domain/services/athlete-change';
 import { planDay } from '../../domain/services/plan-day';
-import { sportLabel, type CoachOverviewDto } from '../dto';
+import type { CoachOverviewDto } from '../dto';
 import {
 	coachNote,
 	whyThisDay,
@@ -105,7 +105,7 @@ export function dayNote(
 	const scores = checkIn && [checkIn.sleep, checkIn.fatigue, checkIn.stress, checkIn.soreness];
 	return coachNote({
 		state: day.road.card.state,
-		sport: sportLabel(todaysSport(day)).toLowerCase(),
+		sport: todaysSport(day),
 		launchError: state.launchError || undefined,
 		held: heldCause(day),
 		hardUnconfirmed: decision.appliedRules.some(({ id }) => id === 'goal-hard-session-warning'),
@@ -206,7 +206,7 @@ export function dayReasons(day: CoachDay): readonly WhyReason[] {
 	});
 	return whyThisDay({
 		state: road.card.state,
-		sport: sportLabel(sport).toLowerCase(),
+		sport,
 		weekNumber: (road.current ?? 0) + 1,
 		hardInWeek: sessions.filter(({ kind }) => kind === 'hard').length,
 		isHard: session?.kind === 'hard',

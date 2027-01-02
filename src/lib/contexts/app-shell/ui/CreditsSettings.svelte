@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { asset } from '$app/paths';
 	import type { CreditsDto, DataCredit } from '../application/dto';
 	import { messages } from './messages';
@@ -19,7 +20,7 @@
 		<a href={entry.url} target="_blank" rel="external noopener noreferrer">{entry.name}</a>
 		<span class="license">{entry.license}</span>
 		<span class="holder">© {entry.holder}</span>
-		<span class="use">{entry.use}</span>
+		<span class="use">{phrase(entry.use)}</span>
 	</li>
 {/snippet}
 
@@ -33,7 +34,9 @@
 			Apache 2.0
 		</a>
 		·
-		<a href={credits.app.url} target="_blank" rel="external noopener noreferrer">{m.credits_source}</a>
+		<a href={credits.app.url} target="_blank" rel="external noopener noreferrer">
+			{m.credits_source}
+		</a>
 		·
 		<a href={asset('licenses.txt')} target="_blank" rel="noopener">{m.licenses}</a>
 	</p>

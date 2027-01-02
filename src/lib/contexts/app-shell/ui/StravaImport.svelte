@@ -4,6 +4,7 @@
 Imports activities from a file the athlete picks. Everything is read on the device itself.
 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { resolve } from '$app/paths';
 	import { bus } from '$lib/composition';
 	import type { ImportSource, ImportSummary } from '$lib/contexts/outdoor/application/dto';
@@ -166,14 +167,14 @@ Imports activities from a file the athlete picks. Everything is read on the devi
 			{/if}
 		</div>
 	{/if}
-	{#if error}<p role="alert">{error}</p>{/if}
+	{#if error}<p role="alert">{phrase(error)}</p>{/if}
 	{#if summary}
 		<h3>{m.import_summary}</h3>
 		<p>{summaryLine}</p>
 		{#if summary.reasons.length}
 			<ul>
 				{#each summary.reasons as entry, index (index)}
-					<li>{entry.filename ?? '--'} — {entry.reason}</li>
+					<li>{entry.filename ?? '--'} — {phrase(entry.reason)}</li>
 				{/each}
 			</ul>
 		{/if}

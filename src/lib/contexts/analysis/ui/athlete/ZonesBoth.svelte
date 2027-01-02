@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	// The zones table of Your body: seven rows, zone, watts or pace and heart together, each
 	// range as the prototype writes it. A missing threshold shows `--` in its own column; a sport
 	// without a heart rate sensor has no Heart column. "Not medical advice" stays under it.
@@ -52,7 +53,7 @@
 
 <section aria-label={m.training_zones}>
 	{#if zones && !zones.ok}
-		<p role="alert">{zones.error}</p>
+		<p role="alert">{phrase(zones.error)}</p>
 	{:else}
 		<table>
 			<caption class="visually-hidden">

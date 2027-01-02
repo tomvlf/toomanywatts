@@ -1,5 +1,6 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { settled, type Result } from '$lib/shared-kernel/types';
 	import type { WellnessCheckIn } from '../application/dto';
 	import type { WellnessAnswers } from '../application/use-cases/monitoring/RecordWellnessCheckIn';
@@ -91,7 +92,7 @@
 	<button type="submit" class="go" disabled={saving || !answered}>
 		{saving ? m.saving : m.save}
 	</button>
-	{#if errorMessage}<p class="feedback" role="alert">{errorMessage}</p>{/if}
+	{#if errorMessage}<p class="feedback" role="alert">{phrase(errorMessage)}</p>{/if}
 </form>
 
 <style>

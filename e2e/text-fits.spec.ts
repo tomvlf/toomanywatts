@@ -4,7 +4,8 @@ import { installCoachClock, seedCoachSeason } from './fixtures/coach-season';
 
 /**
  * French and Dutch words are longer than English ones. On the main pages no text may run out of
- * the screen or be cut off by the box around it. A row that scrolls sideways is fine.
+ * the screen or be cut off by the box around it. A row that scrolls sideways is fine. And no
+ * English sentence or word may stand between them.
  */
 
 /** The pages with the most words on a picture or in a narrow column. */
@@ -58,6 +59,26 @@ function cutTexts(): string[] {
 	return cut;
 }
 
+/**
+ * The texts on screen with an English word in them. Only words that mean nothing in French or
+ * Dutch count, so a name such as "Sweet spot" or "Over-unders" may stay.
+ */
+function englishTexts(): string[] {
+	const english =
+		/(^|[^\p{L}’'-])(the|your|you|and|with|from|this|that|are|not|have|has|been|will|when|than|only|every|each|rides?|runs?|days|today|tomorrow|yesterday|hard|easy|done|planned|cannot|needs|hours?|months?|years?|climbs?|threshold|heart|rate|speed|pace|unnamed|saved|missing|unavailable|failed|steady|mixed)(?![\p{L}’'-])/iu;
+	const found: string[] = [];
+	for (const element of document.querySelectorAll('body *')) {
+		if (element.matches('script, style, noscript') || !element.checkVisibility()) continue;
+		const own = [...element.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE);
+		const texts = [
+			own.map((node) => node.textContent).join(' '),
+			...['aria-label', 'title', 'placeholder'].map((name) => element.getAttribute(name) ?? '')
+		];
+		found.push(...texts.map((text) => text.trim()).filter((text) => english.test(text)));
+	}
+	return found;
+}
+
 for (const language of ['fr', 'nl'])
 	for (const [width, height] of [
 		[360, 640],
@@ -80,6 +101,7 @@ for (const language of ['fr', 'nl'])
 					content: 'main > .shell-notices > p { display: none !important; }'
 				});
 				await expect.poll(() => page.evaluate(cutTexts), { message: path }).toEqual([]);
+				await expect.poll(() => page.evaluate(englishTexts), { message: path }).toEqual([]);
 				// The time machine's picture never scrolls, so its last row has to fit as well.
 				if (path === '/time-machine')
 					await expect

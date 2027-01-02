@@ -27,6 +27,7 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 </script>
 
 <script lang="ts">
+	import { phrase } from '$lib/ui/phrases';
 	import { onMount, tick } from 'svelte';
 	import { outdoor } from '$lib/composition';
 	import { formatKm, formatKmRange, formatNumber } from '$lib/shared-kernel/format';
@@ -280,7 +281,7 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 	</section>
 
 	<section class="panel" bind:this={panel} aria-label={m.your_routes}>
-		{#if problem}<p role="alert">{problem}</p>{/if}
+		{#if problem}<p role="alert">{phrase(problem)}</p>{/if}
 		{#if route?.shape}
 			<button type="button" class="go" onclick={start}>{m.start}</button>
 			<button type="button" class="go quiet wide" onclick={() => ongoal(route.id)}>
@@ -326,7 +327,7 @@ Below stand Start, the other routes and the way to add a GPX file. Everything st
 				{m.remove}
 			</button>
 		{/if}
-		{#if refused}<p role="alert">{refused}</p>{/if}
+		{#if refused}<p role="alert">{phrase(refused)}</p>{/if}
 	</Sheet>
 {/if}
 

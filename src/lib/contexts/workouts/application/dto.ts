@@ -11,6 +11,8 @@ import {
 	type SportId
 } from '$lib/shared-kernel/sports';
 import { EFFORT_NAMES } from '$lib/shared-kernel/effort';
+import { getLocale, type Locale } from '$lib/shared-kernel/locale';
+import { formatNumber } from '$lib/shared-kernel/format';
 import { formatPace } from '$lib/shared-kernel/units';
 import type { ID } from '$lib/shared-kernel/types';
 import type {
@@ -197,6 +199,39 @@ export type LibraryDto = Readonly<{
 	library: Readonly<{ available: true }> | Readonly<{ available: false; error: string }>;
 }>;
 
+/** How a relative target is written. */
+type TargetWords = Readonly<{
+	/** A swim step by its distance and share of CSS. */
+	swim: (metres: number, percent: number) => string;
+	/** The rest after a swim step. */
+	rest: (seconds: number) => string;
+	/** A share of threshold power. */
+	power: (percent: number) => string;
+	/** A share of threshold speed. */
+	speed: (percent: number) => string;
+}>;
+/** The relative targets in every language. */
+const TARGET_WORDS: Record<Locale, TargetWords> = {
+	en: {
+		swim: (metres, percent) => `${metres} m at ${percent}% CSS`,
+		rest: (seconds) => ` + ${seconds}s rest`,
+		power: (percent) => `${percent}% of threshold power`,
+		speed: (percent) => `${percent}% of threshold speed`
+	},
+	fr: {
+		swim: (metres, percent) => `${metres} m à ${formatNumber(percent)} % de la CSS`,
+		rest: (seconds) => ` + ${seconds} s de repos`,
+		power: (percent) => `${formatNumber(percent, 1)} % de la puissance seuil`,
+		speed: (percent) => `${formatNumber(percent, 1)} % de la vitesse seuil`
+	},
+	nl: {
+		swim: (metres, percent) => `${metres} m op ${formatNumber(percent)}% van CSS`,
+		rest: (seconds) => ` + ${seconds} s rust`,
+		power: (percent) => `${formatNumber(percent, 1)}% van drempelvermogen`,
+		speed: (percent) => `${formatNumber(percent, 1)}% van drempelsnelheid`
+	}
+};
+
 /**
  * Give the library, detail page and save response the same duration and target labels.
  * Keep original sport IDs and intervals intact so displaying legacy records is not a migration.
@@ -207,14 +242,17 @@ export function describeWorkout(
 	paceSeconds?: number | null
 ): WorkoutDto {
 	const sport = getSport(workout.sport, registry);
+	const words = TARGET_WORDS[getLocale()];
 	/** Preserve relative targets without guessing a threshold. Uninterpretable steps stay visible. */
 	function label(step: WorkoutStep) {
 		if (!sport.ok) return '--';
 		if (isDistanceStep(step))
-			return `${step.metres} m at ${step.percent}% CSS${step.restSeconds ? ` + ${step.restSeconds}s rest` : ''}`;
+			return `${words.swim(step.metres, step.percent)}${step.restSeconds ? words.rest(step.restSeconds) : ''}`;
 		if (step.percent !== undefined && !step.target && Number.isFinite(step.percent))
 			// Ramps expand to fractions like 51.5625%; the label rounds to 0.1%, the step stays exact.
-			return `${Math.round(step.percent * 10) / 10}% of threshold ${sport.value.unit === 'watts' ? 'power' : 'speed'}`;
+			return words[sport.value.unit === 'watts' ? 'power' : 'speed'](
+				Math.round(step.percent * 10) / 10
+			);
 		if (!step.target || !validateStep(step, sport.value).ok) return '--';
 		const { target } = step;
 		switch (target.kind) {

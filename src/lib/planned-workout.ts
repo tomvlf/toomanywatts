@@ -3,6 +3,7 @@
  * @file Looks up the name and the drawing of a workout in the training plan.
  */
 
+import { libraryName } from '$lib/shared-kernel/library-name';
 import { application } from '$lib/composition';
 import { workoutProfile } from '$lib/contexts/workouts/module';
 import { shapeOf } from '$lib/contexts/workouts/application/queries/workout-shape';
@@ -40,7 +41,7 @@ export async function workoutTitles(ids: Iterable<string>): Promise<ReadonlyMap<
 	/** The name of one workout; nothing when it cannot be read. */
 	const read = async (id: string) => {
 		const found = await app.get(id);
-		return found.ok ? ([[id, found.value.name]] as const) : [];
+		return found.ok ? ([[id, libraryName(id, found.value.name)]] as const) : [];
 	};
 	return new Map((await Promise.all([...new Set(ids)].map(read))).flat());
 }
@@ -54,7 +55,7 @@ async function readPlanned(id: string): Promise<PlannedWorkout> {
 	const values = thresholds.ok ? thresholds.value.thresholds : {};
 	const profile = await workoutProfile(id, values.ftp ?? null, values.paceSeconds ?? null);
 	return {
-		title: found.value.name,
+		title: libraryName(id, found.value.name),
 		blocks: profile.ok ? shapeOf(profile.value) : null
 	};
 }

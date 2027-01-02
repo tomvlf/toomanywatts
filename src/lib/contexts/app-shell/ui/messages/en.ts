@@ -12,6 +12,10 @@ import type { PageId } from '../nav';
 const p = pluralForms('en');
 
 export const en = {
+	/** The buttons on a map. */
+	zoom_in: 'Zoom in',
+	/** The buttons on a map. */
+	zoom_out: 'Zoom out',
 	/** Every page by the name the menu gives it. */
 	pages: {
 		home: 'Home',
