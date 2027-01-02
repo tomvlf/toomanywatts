@@ -163,4 +163,24 @@ describe('the search in French and Dutch', () => {
 		setLocale('nl');
 		expect(labels('20 min test')).toEqual(['Test van 20 min']);
 	});
+	it.each([
+		[
+			'fr',
+			'plus de 2 h charge 80 régulier pyramide courts blocs',
+			['Plus de 2 h', 'Charge 80', 'Régulier', 'Échelle', 'Efforts courts', 'Intervalles']
+		],
+		[
+			'nl',
+			'onder 2 u belasting 80 gelijkmatig piramide kort blokken',
+			['Onder 2 u', 'Belasting 80', 'Gelijkmatig', 'Ladder', 'Korte stoten', 'Intervallen']
+		]
+	] as const)('writes every chip in %s', (locale, typed, chips) => {
+		setLocale(locale);
+		expect(labels(typed).sort()).toEqual([...chips].sort());
+		expect(labels('20 min test')).toEqual([locale === 'fr' ? 'Test de 20 min' : 'Test van 20 min']);
+	});
+	it('says "at least" in Dutch', () => {
+		setLocale('nl');
+		expect(labels('boven 2 u')).toEqual(['Boven 2 u']);
+	});
 });
