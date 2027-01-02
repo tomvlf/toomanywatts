@@ -1,0 +1,52 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Open water preview</title>
+<meta name="claude:search" content="A working preview of the road to a goal for swimming and rowing in a training app. You scroll over open water from week to week, past numbered buoys, boats and jumping fish, to a beach with a finish arch. Six goals can be chosen; shown as a phone screen and a wide screen." />
+<style>
+@font-face{font-family:Figtree;src:url(FONT) format('woff2');font-weight:300 900}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:#0f3a55;color:#fff;font:16px/1.4 Figtree,system-ui,sans-serif;overflow:hidden;color-scheme:light}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible,.pull:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+nav{display:flex;gap:8px;padding:8px 12px;overflow-x:auto;flex:none;scrollbar-width:none}
+nav div{display:flex;gap:6px;flex:none}
+nav button{min-height:44px;padding:0 14px;border-radius:22px;background:#1b5273;font-weight:650;white-space:nowrap}
+nav small{font-size:14px;font-weight:450;opacity:.85}
+nav button[aria-pressed=true]{background:#fff;color:#0f3a55}
+main{flex:1;min-height:0;display:flex;justify-content:center;gap:24px}
+.screen{position:relative;overflow:hidden;flex:1;color:#12344f;background:#3f9fc0}
+.screen.big{display:none}
+@media(min-width:900px){main{padding:8px 24px 24px}.screen{flex:0 0 390px;border-radius:28px}.screen.big{display:block;flex:1;max-width:1000px}}
+.pull{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;cursor:grab}
+.stage{position:sticky;top:0;overflow:hidden;user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.head{position:absolute;z-index:3;inset:0 0 auto;padding:16px 20px 0;color:var(--on-sky);pointer-events:none}
+h2{font-size:clamp(2rem,9.4cqi,2.3rem);font-weight:800;line-height:1;margin:0}
+.head p{margin:5px 0 0;font-size:17px;font-weight:600}
+.stop{position:absolute;top:0;left:0;display:flex;align-items:center;gap:6px;min-width:44px;height:48px;padding:0;background:none;color:#fff;will-change:transform;text-align:left}
+.stop[hidden],.back[hidden]{display:none}
+.stop.left{left:auto;right:0;flex-direction:row-reverse;text-align:right}
+.stop i{display:grid;place-items:center;flex:none;width:var(--size);height:var(--size);color:#12344f;font-style:normal;font-weight:800;font-size:max(13px,calc(17px*var(--s,1)))}
+.stop span{display:grid;padding:2px 10px;border-radius:14px;background:#17506eeb;font-weight:650;line-height:1.25;white-space:nowrap}
+.stop.here span{padding:5px 13px}.stop.here b{font-size:20px;line-height:1.1}
+.stop b{display:block}
+.end{margin:0}.stop.end span{text-align:center}
+.back{position:absolute;z-index:4;right:16px;top:76px;min-height:44px;padding:0 16px;border-radius:22px;background:#fff;color:#12344f;font-weight:600}
+.card{position:absolute;z-index:5;left:12px;right:12px;bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:22px;background:#fbfdf9;color:#1c2b22}
+.card b{display:block;font-size:19px}.card span{font-size:15px}
+.card i{font-style:normal;font-weight:700;background:#26331f;color:#fff;border-radius:22px;padding:11px 20px}
+</style>
+</head>
+<body>
+<nav aria-label="Goal"><div id="goals"></div><div id="who"><button data-who="man">Man</button><button data-who="woman">Woman</button></div></nav>
+<main>
+<section class="screen" aria-label="Phone"><div class="pull" tabindex="0" role="group" aria-label="The way to your goal"><div class="track"><div class="stage"><canvas></canvas><div class="stops"></div><p class="stop left here end" hidden></p><header class="head"><h2></h2><p></p></header><button class="back" hidden>Back to today</button></div></div></div><div class="card"><div><b>Steady</b><span>40 min today</span></div><i>Start</i></div></section>
+<section class="screen big" aria-label="Computer"><div class="pull" data-wide="yes" tabindex="0" role="group" aria-label="The way to your goal, wide"><div class="track"><div class="stage"><canvas></canvas><div class="stops"></div><p class="stop left here end" hidden></p><header class="head"><h2></h2><p></p></header><button class="back" hidden>Back to today</button></div></div></div></section>
+</main>
+<script type="module">SCRIPT</script>
+</body>
+</html>
