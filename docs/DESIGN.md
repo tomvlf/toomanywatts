@@ -30,7 +30,9 @@ Scope and precedence:
 
 Seven pages, each chosen by the owner from ten or more prototypes, set the look. Open them before you
 design a new page. In January 2027 the owner had the pictures of Coach, Athlete, Home, Time machine and
-Library redrawn; the previews named in the table show that look (open their `index.html`).
+Library redrawn; the previews named in the table show that look (open their `index.html`). The goal cards,
+the season hill, the records of the Train page, the pool page, Routes and the empty pages followed in the
+same style.
 
 | Page         | Its question                | Its picture                                                                         | What you move            | See                                                                                                                                                                 |
 | ------------ | --------------------------- | ----------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -164,8 +166,10 @@ formats, the effort names and the zone colors in one place.
 - **A worker paints the land** (`scene.worker.ts`, `painter.worker.ts`); the page only copies its layers on one
   canvas. So moving something never paints land, and no task is over 50 ms. Until the land is there, or when
   it cannot be painted, the page shows the plain colors of that land with its words and controls.
-- The goal posters, the season hill, the start shelf, the pool page and the empty pages still use the flat
-  drawings of `src/lib/ui/art/`.
+- **A page without anything to show gets a picture too**: `EmptyLand.svelte` with one of the lands of
+  `empty-lands.js`. It says what will come (a road lights up, you meet yourself in a month) and keeps you clear
+  of the words. Never a grey icon in an empty box.
+- Only the hero of the public welcome page still uses the flat drawings (`welcome.js`).
 - **The data draws it.** Every meaningful size, height, fill and position comes from a real value. A missing
   value leaves that part out or empty and shows `--`; it never gets a plausible shape.
 - Scenery behind small or repeated parts is quiet: nothing busy behind the bottles or the figure.

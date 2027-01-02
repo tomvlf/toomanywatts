@@ -8,9 +8,8 @@
 	import { onDestroy, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import Drawing from '$lib/ui/art/Drawing.svelte';
 	import { observeHeight } from '$lib/ui/height';
-	import { EMPTY } from '$lib/ui/art/empty.js';
+	import EmptyLand from '$lib/ui/art/EmptyLand.svelte';
 	import type { Person } from '$lib/ui/art/figure-files';
 	import Mini from '$lib/ui/art/Mini.svelte';
 	import type { ClimbName } from '$lib/ui/art/scene-view.js';
@@ -68,6 +67,8 @@
 	/** The size of the page, for the picture of the empty state. */
 	let width = $state(0);
 	let height = $state(0);
+	/** The words of the empty state, of which the picture keeps clear. */
+	let message = $state<HTMLElement>();
 	/** The four tabs. */
 	type Tab = 'numbers' | 'road' | 'power' | 'bottles';
 	/** The tab the athlete asked for. */
@@ -354,14 +355,8 @@
 	{:else if !result.ok}
 		<p class="state" role="alert">{phrase(result.error)}</p>
 	{:else if !data || !past || !quick}
-		{#if width > 0 && height > 0}
-			<Drawing
-				art={EMPTY.meet(width, height, width > 700)}
-				box={[0, 0, width, height]}
-				class="fill"
-			/>
-		{/if}
-		<div class="empty">
+		<EmptyLand name="meeting" {who} words={message} {sport} />
+		<div class="empty" bind:this={message}>
 			<h1 class="visually-hidden">{m.time_machine}</h1>
 			<p>{m.ride_for_a_month}</p>
 			<a class="go" href={resolve('/activities')}>{m.activities}</a>
@@ -519,12 +514,6 @@
 		background: var(--color-bg);
 		color: var(--color-text);
 		line-height: 1.4;
-	}
-	.time > :global(.fill) {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
 	}
 	.time,
 	.time :global(*) {

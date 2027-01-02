@@ -8,9 +8,9 @@ import { D } from './draw.js';
 import { F } from './figures.js';
 import { P } from './places.js';
 export const WATERS = (() => {
-	const { fill, line, n, at, dice, id } = D;
+	const { fill, line, n, at, dice } = D;
 	const { leaf, inside, dot, ring } = F;
-	const { range, circle, box, spread } = P;
+	const { range, box, spread } = P;
 
 	/* ---- water ---- */
 	/** A wavy line: its height at any x. */
@@ -26,15 +26,6 @@ export const WATERS = (() => {
 	};
 	/** Everything under a wave, down to `low`. */
 	const below = (v, w, low) => `${across(v, w)}V${n(low)}H${n(v.x0 - 8)}z`;
-	/** A color that runs from the top to the bottom of a part of the picture. */
-	const deepening = (v, y0, y1, list, low = v.y1 + 20) => {
-		const name = id('deep');
-		return `<linearGradient id="${name}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${n(y0)}" y2="${n(y1)}">${list
-			.map((c, i) => `<stop offset="${n(i / (list.length - 1))}" stop-color="${c}"/>`)
-			.join(
-				''
-			)}</linearGradient><rect x="${n(v.x0 - 8)}" y="${n(y0)}" width="${n(v.x1 - v.x0 + 16)}" height="${n(low - y0)}" fill="url(#${name})"/>`;
-	};
 	/** Short flat ripples between two heights; the nearer, the longer. */
 	const ripples = (v, y0, y1, step, seed, color, w = 1) =>
 		line(
@@ -46,38 +37,6 @@ export const WATERS = (() => {
 			color,
 			w
 		);
-	/** Drops, foam and a crown of water where something hits the surface; `s` is its size. */
-	const splash = (x, y, s, seed, foam = '#fff', low = false) => {
-		const roll = dice(seed);
-		const spikes = range(7, (i) => {
-			const a = -2.7 + i * 0.37 + roll() * 0.14;
-			const l = s * (0.7 + roll() * 0.8);
-			const foot = [x + (i - 3) * s * 0.2, y + 1];
-			const tip = [foot[0] + Math.cos(a) * l, y + Math.sin(a) * l];
-			return leaf(foot, [(foot[0] + tip[0]) / 2, (y + tip[1]) / 2 - s * 0.14], tip, s * 0.11);
-		}).join('');
-		const drops = range(12, () => {
-			const a = -2.9 + roll() * 2.7;
-			const l = s * (1 + roll() * 0.9);
-			return circle(x + Math.cos(a) * l, y + Math.sin(a) * l, s * (0.03 + roll() * 0.05));
-		}).join('');
-		const dome = range(8, (i) =>
-			circle(x + (i - 3.5) * s * 0.28, y + s * 0.02, s * (0.14 + roll() * 0.14))
-		).join('');
-		return (low ? '' : fill(spikes + drops, foam, 'opacity=".92"')) + fill(dome, foam);
-	};
-	/** Bubbles on their way up. */
-	const bubbles = (x, y, w, h, count, seed) => {
-		const roll = dice(seed);
-		return fill(
-			range(count, () => {
-				const t = roll();
-				return circle(x + (roll() - 0.5) * w * (0.4 + t * 0.6), y - t * h, 0.5 + roll() * 1.7);
-			}).join(''),
-			'#fff',
-			'opacity=".6"'
-		);
-	};
 
 	/* ---- things on and beside the water, each on [0, 0] ---- */
 	/** A striped changing cabin. */
@@ -177,43 +136,10 @@ export const WATERS = (() => {
 	/** A small fish. */
 	const fish = (x, y, s, way = 1) =>
 		`M${n(x)} ${n(y)}q${n(-4 * s * way)} ${n(-3 * s)} ${n(-9 * s * way)} 0l${n(-3 * s * way)} ${n(-2.4 * s)}v${n(4.8 * s)}l${n(3 * s * way)} ${n(-2.4 * s)}q${n(5 * s * way)} ${n(3 * s)} ${n(9 * s * way)} 0z`;
-	/** Kelp that sways. */
-	const kelp = (list, color) =>
-		line(
-			list
-				.map(
-					([x, y, h]) =>
-						`M${n(x)} ${n(y)}C${n(x + 6)} ${n(y - h * 0.3)} ${n(x - 7)} ${n(y - h * 0.6)} ${n(x + 3)} ${n(y - h)}`
-				)
-				.join(''),
-			color,
-			2
-		) +
-		fill(
-			list
-				.map(([x, y, h]) =>
-					range(5, (i) => {
-						const t = 0.18 + i * 0.17;
-						const s = i % 2 ? 1 : -1;
-						const px = x + Math.sin(t * 5.6) * 3;
-						return leaf(
-							[px, y - h * t],
-							[px + s * 5, y - h * t - 3],
-							[px + s * 9, y - h * t - 8],
-							2
-						);
-					}).join('')
-				)
-				.join(''),
-			color
-		);
 	return {
 		swell,
-		deepening,
 		across,
 		below,
-		splash,
-		bubbles,
 		ripples,
 		cabin,
 		parasol,
@@ -224,7 +150,6 @@ export const WATERS = (() => {
 		swan,
 		bridge,
 		sail,
-		fish,
-		kelp
+		fish
 	};
 })();

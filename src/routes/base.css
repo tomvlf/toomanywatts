@@ -271,11 +271,16 @@
 	--heatmap-night-names: #c3aede;
 	/*
 	 * The empty pages (proposals/your-rider-in-the-whole-app, step 9): pictures for pages with
-	 * nothing to show yet. Ink is the words and the buttons on the light pictures; night is the
-	 * sky of the heatmap's first road. Fixed in every scheme, like the pictures.
+	 * nothing to show yet. Ink is the words and the buttons on the light pictures; the others are
+	 * the sky or the wall of each picture, until it is painted. Fixed in every scheme, like the
+	 * pictures.
 	 */
 	--empty-ink: #3a1f0b;
-	--empty-night: #160b28;
+	--empty-night: #1f1245;
+	--empty-room: #d3e5d8;
+	--empty-meeting: #ffc77d;
+	--empty-ending: #b5e8dc;
+	--empty-crossing: #ffd25f;
 	/* Coach page "Pull the road": lift shadows and veil for cards, pills and dialogs. */
 	--color-lift: rgb(0 0 0 / 0.3);
 	--color-lift-soft: rgb(0 0 0 / 0.2);

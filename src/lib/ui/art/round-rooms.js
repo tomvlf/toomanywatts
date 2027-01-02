@@ -656,5 +656,5 @@ const room = (g, v) => {
 		block(g, x0 - side, v.road - up, x1 - x0 + side * 2, high, 1.5, color);
 };
 
-/** The room as a land, and the machine for each pose. */
-export const ROOMS = { room, MACHINES };
+/** The room as a land, the machine for each pose, and the things that other rooms use too. */
+export const ROOMS = { room, MACHINES, block, plant, shelf };

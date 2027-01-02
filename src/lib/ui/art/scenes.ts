@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 /** @file The page's side of the landscapes: asks the worker for them and waits. */
+import type { EmptyName, EmptyScene } from './empty-lands.js';
 import { figureUrl, type Person } from './figure-files';
 import { goalPose } from './goal-names';
 import type { CardScene } from './goal-scene.js';
 import type { SeasonScene } from './goal-season.js';
 import type { LaneScene } from './pool-lane.js';
+import type { RouteScene } from './route-land.js';
 import type { DayScene, HedgeScene, MiniScene, SlideScene } from './scene.js';
 import type { SceneAnswers, SceneAsks } from './scene.worker';
 import type { TimeScene } from './time.js';
@@ -74,3 +76,27 @@ export const paintLabel = (scene: LabelScene, who: Person): Promise<ImageBitmap>
 	table(JSON.stringify([who, scene]), () =>
 		ask({ kind: 'label', scene, you: figureUrl(`side-${scene.pose}-${who}`) })
 	);
+
+/** The pictures in each landscape of a page with nothing to show; a runner has other ones. */
+const EMPTY_FIGURES: Readonly<
+	Record<EmptyName, (who: Person, runs: boolean) => readonly string[]>
+> = {
+	room: (who) => [`side-bike-${who}`, 'cat'],
+	night: (who, runs) => [`side-${runs ? 'run' : 'steady'}-${who}`],
+	meeting: (who, runs) =>
+		(runs ? ['run', 'stands'] : ['steady', 'wait']).map((pose) => `side-${pose}-${who}`),
+	ending: (who) => [`side-wait-${who}`],
+	crossing: (who) => [`side-wait-${who}`]
+};
+/** The picture of a page with nothing to show, with you in it. */
+export const paintEmpty = async (scene: EmptyScene, who: Person): Promise<ImageBitmap> =>
+	(
+		await ask({
+			kind: 'empty',
+			scene,
+			figures: EMPTY_FIGURES[scene.name](who, scene.sport === 'run').map(figureUrl)
+		})
+	).pictures![0]!;
+/** The land of a route on two sheets: behind you, and in front of you. */
+export const paintRoute = async (scene: RouteScene): Promise<ImageBitmap[]> =>
+	(await ask({ kind: 'route', scene })).pictures!;

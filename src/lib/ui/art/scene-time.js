@@ -519,4 +519,4 @@ const paintPower = (scene) => {
 };
 
 /** The painting of two of the four pictures: the numbers, and the hill of your power. */
-export const TIMELAND = { numbers: paintNumbers, power: paintPower };
+export const TIMELAND = { numbers: paintNumbers, power: paintPower, flank };

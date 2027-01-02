@@ -14,6 +14,7 @@ import { WATERS } from './waters.js';
 const {
 	birds,
 	bush,
+	clamp,
 	cloud,
 	dot,
 	fade,
@@ -112,6 +113,18 @@ const parasol = (g, x, y, size, colors) => {
 const stand = (g, v, y, kind, tones, list) => {
 	for (const [u, t, h, n] of list)
 		kind(g, v.w * u, y(v.w * u) + t, h * v.tall, tones, ...(kind === pine ? [n] : [undefined, n]));
+};
+/** Light on the slopes that face the sun and shade on the others, over the top of the hill. */
+const relief = (g, line, { dark, light, deep }) => {
+	for (let x = -3; x < g.w + 3; x += 3) {
+		const lean = clamp((line(x + 16) - line(x - 16)) / 32, -0.8, 0.8) * g.sun;
+		if (Math.abs(lean) < 0.03) continue;
+		// A slope that goes down to the side of the sun lies in the light.
+		const color = lean > 0 ? light : dark;
+		const a = Math.abs(lean) * 0.32;
+		g.ctx.fillStyle = fade(g, line(x), line(x) + deep, [glass(color, a), glass(color, 0)]);
+		g.ctx.fillRect(x, line(x) - 1, 3.1, deep + 1);
+	}
 };
 /** The low land under the mountains, with its fields and a wood on the crest. */
 const plain = (g, v, { ground, crops = [], trees }, seed = 3) => {
@@ -834,4 +847,4 @@ function rail(g, v, y) {
 }
 
 /** What the painters of the cards and the seasons take from here. */
-export const LANDPARTS = { plain };
+export const LANDPARTS = { plain, relief };

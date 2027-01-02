@@ -33,10 +33,9 @@ the activities that used it.
 	import { onMount, untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { application, bus, openHeatmapGrow } from '$lib/composition';
+	import { application, bus, chosenPerson, openHeatmapGrow, selectedSport } from '$lib/composition';
 	import type { TileLayerDto } from '$lib/contexts/app-shell/application/dto';
-	import Drawing from '$lib/ui/art/Drawing.svelte';
-	import { EMPTY } from '$lib/ui/art/empty.js';
+	import EmptyLand from '$lib/ui/art/EmptyLand.svelte';
 	import { cssChannels, cssColors } from '$lib/ui/css-color';
 	import { SPORTS, sportName } from '$lib/shared-kernel/sports';
 	import type { Result } from '$lib/shared-kernel/types';
@@ -125,9 +124,8 @@ the activities that used it.
 	const words = $derived(timeline ? wordsAt(timeline, index) : null);
 	/** Whether there are no roads at all. */
 	const isEmpty = $derived(shown !== null && !shown.all);
-	/** The size of the page, for the picture of the empty state. */
-	let width = $state(0);
-	let height = $state(0);
+	/** The words of the empty state, of which the picture keeps clear. */
+	let message = $state<HTMLElement>();
 
 	/** Goes to another month. */
 	function choose(next: number) {
@@ -317,13 +315,9 @@ the activities that used it.
 	</svg>
 {/snippet}
 
-<div class={['heatmap', { night: isEmpty }]} bind:clientWidth={width} bind:clientHeight={height}>
-	{#if isEmpty && width > 0 && height > 0}
-		<Drawing
-			art={EMPTY.glow(width, height, width > 700)}
-			box={[0, 0, width, height]}
-			class="fill"
-		/>
+<div class={['heatmap', { night: isEmpty }]}>
+	{#if isEmpty}
+		<EmptyLand name="night" who={chosenPerson()} words={message} sport={selectedSport.id} />
 	{/if}
 	<div class="page">
 		<h1 class="visually-hidden">{m.heatmap}</h1>
@@ -356,7 +350,7 @@ the activities that used it.
 			{:else if preparing && !shown}
 				<div class="message" role="status"><h2>{m.preparing_map}</h2></div>
 			{:else if isEmpty}
-				<div class="message">
+				<div class="message" bind:this={message}>
 					<h2>{m.every_ride_lights_up}</h2>
 					<a class="action" href="{resolve('/settings')}#import">{m.import_rides}</a>
 				</div>
@@ -491,12 +485,6 @@ the activities that used it.
 		position: relative;
 		color: var(--heatmap-ink);
 		background: var(--heatmap-land-1);
-	}
-	.heatmap > :global(.fill) {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
 	}
 	/* No roads yet: the first glowing road at night takes the place of the map. */
 	.night {

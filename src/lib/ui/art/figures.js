@@ -1097,9 +1097,6 @@ export const F = (() => {
 		const s = 'currentColor';
 		return `<g transform="matrix(1 0 -.42 -.115 14.280 37.910)" opacity=".26">${ring(REAR, 31.6, 4, s)}${ring(FRONT, 31.6, 4, s)}${line(`M0 0L41 7L82 -40M27 -45L80 -46M27 -45L41 7M0 0L29 -37M81 -46L99 0M21 -62L27 -45M81 -50L100 -56`, s, 4.5)}${line(`M6 -64H34`, s, 5)}${line(`M${at(j.hip)}L${at(a)}M${at(j.hip)}L${at(b)}`, s, 17)}${line(`M${at(a)}L${at(j.nearFoot)}L${at(add(j.nearFoot, [14, 10]))}M${at(b)}L${at(j.farFoot)}`, s, 9)}${line(`M${at(j.hip)}L${at(j.neck)}`, s, 23)}${line(hands.map((h) => `M${at(j.shoulder)}L${at(h)}`).join(''), s, 8.5)}${dot(j.skull, 13.5, s)}</g>`;
 	};
-	/** The runner's shadow, just before the foot lands. */
-	const runShadow = () =>
-		`<g transform="matrix(1 0 -.42 -.115 14.280 37.910)" opacity=".26">${line('M40 -58L82 -43L72 2L88 8M40 -58L31 -14L-7 6L-14 20', 'currentColor', 13)}${line('M40 -58L47 -106', 'currentColor', 22)}${line('M46 -100L22 -84L35 -62M46 -100L56 -78L71 -90', 'currentColor', 8)}${dot([52, -124], 13, 'currentColor')}</g>`;
 	/** The bike alone, for a day at home. */
 	const alone = (who = 'man', { crank = 200 } = {}) => {
 		const b = bike(WHO[who], { crank });
@@ -1194,9 +1191,6 @@ export const F = (() => {
 		fold,
 		rider,
 		shadow,
-		runShadow,
-		helmet,
-		rideShoe,
 		alone,
 		runner,
 		head,

@@ -7,9 +7,8 @@
 	import { beforeNavigate, goto, snapshot } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { application, bus, showUsedSports, shownSports } from '$lib/composition';
-	import Drawing from '$lib/ui/art/Drawing.svelte';
-	import { EMPTY } from '$lib/ui/art/empty.js';
+	import { application, bus, chosenPerson, showUsedSports, shownSports } from '$lib/composition';
+	import EmptyLand from '$lib/ui/art/EmptyLand.svelte';
 	import {
 		buttonSpans,
 		columnsOf,
@@ -207,10 +206,12 @@
 	let left = $state(0);
 	/** Whether the page is wide. */
 	const wide = $derived((box?.width ?? 0) >= 900);
-	/** Whether the empty state shows its picture: no activities, and the page is measured. */
-	const showWall = $derived(
-		status === 'ready' && !items.length && !!box && box.width > 0 && box.height > 0
-	);
+	/** Whether the empty state shows its picture, because there are no activities. */
+	const showWall = $derived(status === 'ready' && !items.length);
+	/** Man or woman, as chosen on the Athlete page. */
+	const who = chosenPerson();
+	/** The words of the empty state, of which the picture keeps clear. */
+	let message = $state<HTMLElement>();
 	/** How much larger the reader has set the text. */
 	const zoom = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
 	/** A size that grows with the text. */
@@ -484,14 +485,8 @@
 
 <div class={['activities-page', { wall: showWall }]} bind:contentRect={box}>
 	{#if status !== 'ready' || !items.length}
-		{#if showWall && box}
-			<Drawing
-				art={EMPTY.wall(box.width, box.height, box.width > 700)}
-				box={[0, 0, box.width, box.height]}
-				class="fill"
-			/>
-		{/if}
-		<div class="message">
+		{#if showWall}<EmptyLand name="room" {who} words={message} />{/if}
+		<div class="message" bind:this={message}>
 			<h1 class="visually-hidden">{m.activities}</h1>
 			{#if status === 'reading'}
 				<p role="status">{m.reading_activities}</p>
@@ -624,12 +619,6 @@
 		position: relative;
 		background: var(--color-surface);
 		color: var(--color-text-strong);
-	}
-	.activities-page > :global(.fill) {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
 	}
 	.message {
 		position: relative;

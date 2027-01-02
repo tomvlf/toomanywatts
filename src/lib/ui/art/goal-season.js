@@ -12,6 +12,7 @@ import { VIEW } from './scene-view.js';
 
 const { clamp, dice, dot, fade, flowers, glass, grass, hill, inside, lerp, mix } = KIT;
 const { range, road, under, waves, wood } = KIT;
+const { relief } = LANDPARTS;
 
 /** The colors of the finish arch of each goal; the others have a red one. */
 const ARCH = {
@@ -83,18 +84,6 @@ const measure = ({ w, h, q, title, ys, pad, high, low, sport }) => {
 		/** The edge of the dark foot: it follows the hill a little, and always leaves room for the names. */
 		edge: (x) => Math.min(foot - 34 / size, lerp(flat(x), foot, 0.72))
 	};
-};
-/** Light on the slopes that face the sun and shade on the others, over the top of the hill. */
-const relief = (g, line, { dark, light, deep }) => {
-	for (let x = -3; x < g.w + 3; x += 3) {
-		const lean = clamp((line(x + 16) - line(x - 16)) / 32, -0.8, 0.8) * g.sun;
-		if (Math.abs(lean) < 0.03) continue;
-		// A slope that goes down to the side of the sun lies in the light.
-		const color = lean > 0 ? light : dark;
-		const a = Math.abs(lean) * 0.32;
-		g.ctx.fillStyle = fade(g, line(x), line(x) + deep, [glass(color, a), glass(color, 0)]);
-		g.ctx.fillRect(x, line(x) - 1, 3.1, deep + 1);
-	}
 };
 /** The dark foot under the hill, where the names of the phases stand. */
 const footing = (g, { edge, foot }, [top, middle, low], blades) => {

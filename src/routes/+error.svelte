@@ -3,21 +3,20 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import Drawing from '$lib/ui/art/Drawing.svelte';
-	import { EMPTY } from '$lib/ui/art/empty.js';
+	import { chosenPerson } from '$lib/composition';
+	import EmptyLand from '$lib/ui/art/EmptyLand.svelte';
 	import { messages } from '$lib/contexts/app-shell/ui/messages';
 
 	/**
 	 * The app shell's own error page (DESIGN.md): when a lazy route cannot load, offline or
 	 * on, the rider gets this page inside the shell — never the browser's default error.
-	 * Behind the words stands the dead end of EMPTY.deadEnd, fixed under the whole content
+	 * Behind the words stands a road that ends at a lake, fixed under the whole content
 	 * area, from the sidebar to the tab bar.
 	 */
 	const m = messages();
 	let offline = $state(false);
-	/** The size of the content area, for the picture behind the words. */
-	let width = $state(0);
-	let height = $state(0);
+	/** The words, of which the picture keeps clear. */
+	let words = $state<HTMLElement>();
 	onMount(() => {
 		/** Notes whether there is an internet connection. */
 		const update = () => (offline = !navigator.onLine);
@@ -35,17 +34,11 @@
 	<title>{page.status}</title>
 </svelte:head>
 
-<div class="deadend" bind:clientWidth={width} bind:clientHeight={height}>
-	{#if width > 0 && height > 0}
-		<Drawing
-			art={EMPTY.deadEnd(width, height, width > 700)}
-			box={[0, 0, width, height]}
-			class="fill"
-		/>
-	{/if}
+<div class="deadend">
+	<EmptyLand name="ending" who={chosenPerson()} {words} />
 </div>
 
-<section class="error-page">
+<section class="error-page" bind:this={words}>
 	<h1>{page.status === 404 ? m.error_not_found : m.error_went_wrong}</h1>
 	<p>{page.error?.message ?? m.error_load_failed}</p>
 	{#if offline}
@@ -55,7 +48,9 @@
 	{/if}
 	<div class="actions">
 		<a class="go" href={resolve('/')}>{m.pages.home}</a>
-		<button type="button" class="go quiet" onclick={() => window.location.reload()}>{m.reload}</button>
+		<button type="button" class="go quiet" onclick={() => window.location.reload()}>
+			{m.reload}
+		</button>
 	</div>
 </section>
 
@@ -67,12 +62,6 @@
 		inset: 0 0 calc(3.5rem + env(safe-area-inset-bottom)) 0;
 		z-index: 0;
 		pointer-events: none;
-	}
-	.deadend > :global(.fill) {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		height: 100%;
 	}
 	@media (min-width: 700px) {
 		.deadend {
