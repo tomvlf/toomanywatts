@@ -1,0 +1,194 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Main":
+  - list:
+    - listitem:
+      - link "Home":
+        - /url: /
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - button "Train"
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+- navigation "Activities pages":
+  - list:
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Climbs":
+        - /url: /climbs
+    - listitem:
+      - link "Heatmap":
+        - /url: /heatmap
+- main:
+  - heading "Activities" [level=1]
+  - group "Activities view":
+    - button "List 24 activities" [pressed]
+    - button "Month 1 h"
+    - button "Year 20 h 37"
+  - button "Search"
+  - region "Activities":
+    - region "February":
+      - heading "February" [level=2]
+      - list:
+        - listitem:
+          - link "2 Tue Ride Ride Ride 1 h":
+            - /url: /activity/recording-2027-02-02
+            - text: 2 Tue
+            - img "Ride"
+            - text: Ride Ride 1 h
+    - region "January":
+      - heading "January" [level=2]
+      - list:
+        - listitem:
+          - link "31 Sun Ride Ride Ride 51 min":
+            - /url: /activity/recording-2027-01-31
+            - text: 31 Sun
+            - img "Ride"
+            - text: Ride Ride 51 min
+        - listitem:
+          - link "30 Sat Ride Ride Ride 2 h 23":
+            - /url: /activity/recording-2027-01-30
+            - text: 30 Sat
+            - img "Ride"
+            - text: Ride Ride 2 h 23
+        - listitem:
+          - link "28 Thu Ride Ride Ride 1 h 15":
+            - /url: /activity/recording-2027-01-28
+            - text: 28 Thu
+            - img "Ride"
+            - text: Ride Ride 1 h 15
+        - listitem:
+          - link "26 Tue Ride Ride Ride 51 min":
+            - /url: /activity/recording-2027-01-26
+            - text: 26 Tue
+            - img "Ride"
+            - text: Ride Ride 51 min
+        - listitem:
+          - link "24 Sun Ride Ride Ride 53 min":
+            - /url: /activity/recording-2027-01-24
+            - text: 24 Sun
+            - img "Ride"
+            - text: Ride Ride 53 min
+        - listitem:
+          - link "23 Sat Ride Ride Ride 2 h 08":
+            - /url: /activity/recording-2027-01-23
+            - text: 23 Sat
+            - img "Ride"
+            - text: Ride Ride 2 h 08
+        - listitem:
+          - link "21 Thu Ride Ride Ride 1 h 05":
+            - /url: /activity/recording-2027-01-21
+            - text: 21 Thu
+            - img "Ride"
+            - text: Ride Ride 1 h 05
+        - listitem:
+          - link "19 Tue Ride Ride Ride 53 min":
+            - /url: /activity/recording-2027-01-19
+            - text: 19 Tue
+            - img "Ride"
+            - text: Ride Ride 53 min
+        - listitem:
+          - link "17 Sun Ride Ride Ride 33 min":
+            - /url: /activity/recording-2027-01-17
+            - text: 17 Sun
+            - img "Ride"
+            - text: Ride Ride 33 min
+        - listitem:
+          - link "16 Sat Ride Ride Ride 1 h 30":
+            - /url: /activity/recording-2027-01-16
+            - text: 16 Sat
+            - img "Ride"
+            - text: Ride Ride 1 h 30
+        - listitem:
+          - link "14 Thu Ride Ride Ride 36 min":
+            - /url: /activity/recording-2027-01-14
+            - text: 14 Thu
+            - img "Ride"
+            - text: Ride Ride 36 min
+        - listitem:
+          - link "12 Tue Ride Ride Ride 33 min":
+            - /url: /activity/recording-2027-01-12
+            - text: 12 Tue
+            - img "Ride"
+            - text: Ride Ride 33 min
+        - listitem:
+          - link "10 Sun Ride Ride Ride 50 min":
+            - /url: /activity/recording-2027-01-10
+            - text: 10 Sun
+            - img "Ride"
+            - text: Ride Ride 50 min
+        - listitem:
+          - link "9 Sat Ride Ride Ride 1 h 55":
+            - /url: /activity/recording-2027-01-09
+            - text: 9 Sat
+            - img "Ride"
+            - text: Ride Ride 1 h 55
+        - listitem:
+          - link "5 Tue Ride Ride Ride 50 min":
+            - /url: /activity/recording-2027-01-05
+            - text: 5 Tue
+            - img "Ride"
+            - text: Ride Ride 50 min
+        - listitem:
+          - link "3 Sun Ride Ride Ride 45 min":
+            - /url: /activity/recording-2027-01-03
+            - text: 3 Sun
+            - img "Ride"
+            - text: Ride Ride 45 min
+        - listitem:
+          - link "2 Sat Ride Ride Ride 1 h 46":
+            - /url: /activity/recording-2027-01-02
+            - text: 2 Sat
+            - img "Ride"
+            - text: Ride Ride 1 h 46
+    - region "December 2026":
+      - heading "December 2026" [level=2]
+      - list:
+        - listitem:
+          - link "31 Thu Ride Ride Ride 53 min":
+            - /url: /activity/recording-2026-12-31
+            - text: 31 Thu
+            - img "Ride"
+            - text: Ride Ride 53 min
+        - listitem:
+          - link "29 Tue Ride Ride Ride 45 min":
+            - /url: /activity/recording-2026-12-29
+            - text: 29 Tue
+            - img "Ride"
+            - text: Ride Ride 45 min
+        - listitem:
+          - link "27 Sun Ride Ride Ride 36 min":
+            - /url: /activity/recording-2026-12-27
+            - text: 27 Sun
+            - img "Ride"
+            - text: Ride Ride 36 min
+        - listitem:
+          - link "26 Sat Ride Ride Ride 1 h 48":
+            - /url: /activity/recording-2026-12-26
+            - text: 26 Sat
+            - img "Ride"
+            - text: Ride Ride 1 h 48
+        - listitem:
+          - link "24 Thu Ride Ride Ride 55 min":
+            - /url: /activity/recording-2026-12-24
+            - text: 24 Thu
+            - img "Ride"
+            - text: Ride Ride 55 min
+        - listitem:
+          - link "22 Tue Ride Ride Ride 36 min":
+            - /url: /activity/recording-2026-12-22
+            - text: 22 Tue
+            - img "Ride"
+            - text: Ride Ride 36 min
+  - slider "Month":
+    - emphasis: "2027"
+    - emphasis: "2026"
+  - paragraph

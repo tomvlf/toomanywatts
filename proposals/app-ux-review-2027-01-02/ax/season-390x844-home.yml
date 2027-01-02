@@ -1,0 +1,45 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Main":
+  - list:
+    - listitem:
+      - link "Home":
+        - /url: /
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - button "Train"
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+- main:
+  - region "Today":
+    - heading "Hard ride" [level=1]
+    - paragraph: 1 h 15, done at 13:15
+    - paragraph: Sweet spot 2 × 20 min
+    - link "Gran fondo 73 days":
+      - /url: /coach
+      - text: 73 days
+    - 'link "Form: Very tired"':
+      - /url: /time-machine#bottles
+      - text: Very tired
+  - heading "This week" [level=2]:
+    - link "This week":
+      - /url: /calendar
+  - text: 1 h of 4 h 20
+  - group "This week":
+    - 'button "Monday 1 February: rest"': Mon Rest
+    - 'button "Tuesday 2 February: easy ride, done, 1:00"':
+      - emphasis
+      - text: Tue 1:00
+    - 'button "Wednesday 3 February: rest"': Wed Rest
+    - 'button "Thursday 4 February, today: hard ride, 1:15" [pressed]': Today 1:15
+    - 'button "Friday 5 February: rest"': Fri Rest
+    - 'button "Saturday 6 February: easy ride, 1:20"': Sat 1:20
+    - 'button "Sunday 7 February: easy ride, 45"': Sun 45
+  - button "Start"
+  - button "Change"

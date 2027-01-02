@@ -1,0 +1,177 @@
+- link "Skip to content":
+  - /url: "#main"
+- banner:
+  - link "Too Many Watts":
+    - /url: "#main"
+  - navigation "Language":
+    - link "EN":
+      - /url: /welcome
+    - link "FR":
+      - /url: /welcome/fr/
+    - link "NL":
+      - /url: /welcome/nl/
+  - link "Open the app":
+    - /url: /
+- main:
+  - heading "Know what to ride today" [level=1]
+  - paragraph: Too Many Watts plans your season, guides your workouts and shows how fit you are. Free, no account, and your data stays on your device.
+  - link "Open the app":
+    - /url: /
+  - link "Get started":
+    - /url: "#start"
+  - 'img "The app''s home page: today a hard ride of 1 hour 15 drawn as a rider among hills, the week, form and the goal."'
+- heading "A road to your goal" [level=2]
+- paragraph: Pick a gran fondo, 100 km, a stage race, a half marathon, a marathon, a 1,500 m swim, a 3/5 km open-water swim or a rowing race from 2,000 m to a half marathon, and the days you can train. You get every week up to that day, and the road changes when your training does.
+- paragraph: No goal yet? Choose “Get fitter”.
+- 'img "The coach page: a season drawn as a road uphill to a gran fondo in 73 days, with today''s hard ride."'
+- heading "See the whole month" [level=2]
+- paragraph: "Every day is a bar: taller is longer, the color is the effort, solid is done and pale is still to come. A tap on a day opens its rides."
+- 'img "The calendar page: February as a grid of days, each a bar whose height is the ride''s length and whose color is its effort, and the chosen day''s ride with its workout shape."'
+- heading "It runs your trainer" [level=2]
+- paragraph: Choose from over 3,400 workouts and your smart trainer follows each interval. Or ride a GPX route or one of your own climbs, and feel the slope.
+- paragraph: Heart rate straps, power meters and cadence sensors work too.
+- 'img "The ride screen: the workout wound round a dial, the target and your power in the middle, and the time left in large figures."'
+- heading "Find your next workout" [level=2]
+- paragraph: "Filter the library by time and effort. Every workout is drawn as its shape: the warm-up, the intervals and the cool-down, each step in its zone's color. Swimming workouts use metres and rest, with a large-step pool page that works offline. Rowing workouts are in minutes and watts."
+- 'img "The library page: one-hour tempo workouts such as 20 × 1 min and 3 × 12 min, each drawn as its intervals, with a Start button beside."'
+- heading "Know how fit you are" [level=2]
+- paragraph: Your fitness, your freshness and your power, in one picture and in plain words. Every activity counts, also the ones you did before you came here.
+- 'img "The athlete page: training well, tired and getting fitter, with an FTP of 255 watts."'
+- heading "The Time machine" [level=2]
+- paragraph: "Are you better than you were? Put today next to any day in your past: a year ago, last month or the best day you ever had. It shows you the difference in four ways."
+- list:
+  - listitem:
+    - 'img "Stronger now: seven of seven numbers are better than a year ago, such as FTP 255 against 232."'
+    - heading "Numbers" [level=3]
+    - paragraph: Fitness, hours, FTP and best efforts, side by side.
+  - listitem:
+    - 'img "Mont Ventoux, 12:49 faster: two riders on the road to the top, today''s ahead."'
+    - heading "Climbs" [level=3]
+    - paragraph: "You race yourself up Mont Ventoux. For runners: a race."
+  - listitem:
+    - 'img "Power for 20 minutes: 262 watts today, 241 a year ago."'
+    - heading "Power" [level=3]
+    - paragraph: "Slide to any time and see the watts you gained. For runners: pace."
+  - listitem:
+    - 'img "Fitter now: today''s bottle is much taller than the one of a year ago."'
+    - heading "Bottles" [level=3]
+    - paragraph: A taller bottle is fitter, a fuller one is fresher.
+- paragraph: Climb times are estimates from your own numbers. So is power for a time without a best effort.
+- heading "It finds your climbs" [level=2]
+- paragraph: You don't have to mark anything. The app searches every ride with GPS and height for climbs, also the rides you import, and times you on each one.
+- term: Found
+- definition: Any hill of 30 m up or more, at least 300 m long and 3% steep.
+- term: Named
+- definition: It knows 2,407 named climbs in nine countries, from the Oude Kwaremont to Mont Ventoux. A hill it doesn't know gets its name from you.
+- term: Compared
+- definition: Ride it again and you see all your times, with your best one marked.
+- paragraph:
+  - text: Climb data ©
+  - link "OpenStreetMap contributors":
+    - /url: https://www.openstreetmap.org/copyright
+  - text: (ODbL);
+  - link "CycleTrip":
+    - /url: https://github.com/cycletrip/european-climbs-dataset
+  - text: ", CC BY 4.0. Heights: Copernicus EU-DEM."
+- 'img "The climbs page: 15 of 145 climbs in the Flemish Ardennes ridden, on a map and in a list with best times."'
+- 'img "Oude Kwaremont, 1.6 km at 4.1%: a best time of 4:55, and every earlier time with its date."'
+- heading "Every activity, in detail" [level=2]
+- paragraph: The route on the map or the pool lengths and the key numbers at a glance, with every climb, kilometre and best effort below. Tap any part to see it on the map and in the charts.
+- 'img "The activity page: a ride through the Flemish Ardennes drawn on the map, with distance, time, speed, climbing and power at a glance and the elevation chart below."'
+- heading "Watch your map grow" [level=2]
+- paragraph: Every ride and run lights up its roads on the heatmap, brighter the more often you go there. Press play and the months go by, with each month’s new roads in their own color.
+- paragraph: Tap a road to see every time you were on it.
+- 'img "The heatmap in December 2026: 286 km of roads, 26 km of them new, with a bar for every month."'
+- heading "Why ride with it" [level=2]
+- term: Free
+- definition:
+  - text: No subscription, no ads. The code is
+  - link "open source":
+    - /url: https://github.com/tomvlf/toomanywatts
+  - text: .
+- term: Yours
+- definition: Your activities are stored on your device. We can't see them.
+- term: Offline
+- definition: After the first visit it works without internet, down in the basement too.
+- term: Explained
+- definition:
+  - link "Every coaching rule":
+    - /url: https://github.com/tomvlf/toomanywatts/blob/main/docs/coach-evidence.md
+  - text: "is written down: from a study, a rule of thumb, or our own choice."
+- heading "Next to the others" [level=2]
+- table:
+  - rowgroup:
+    - row "App Price Choose it for What Too Many Watts does instead":
+      - columnheader "App"
+      - columnheader "Price"
+      - columnheader "Choose it for"
+      - columnheader "What Too Many Watts does instead"
+  - rowgroup:
+    - 'row "Zwift Price About $19.99 a month Choose it for Virtual worlds, races and group rides Too Many Watts No game: your target, your power and the time left"':
+      - rowheader "Zwift"
+      - cell "Price About $19.99 a month"
+      - cell "Choose it for Virtual worlds, races and group rides"
+      - 'cell "Too Many Watts No game: your target, your power and the time left"'
+    - row "TrainerRoad Price $21.99 a month or $209.99 a year Choose it for Adaptive cycling plans in its own apps Too Many Watts Plans for free, and for runners, swimmers and rowers too":
+      - rowheader "TrainerRoad"
+      - cell "Price $21.99 a month or $209.99 a year"
+      - cell "Choose it for Adaptive cycling plans in its own apps"
+      - cell "Too Many Watts Plans for free, and for runners, swimmers and rowers too"
+    - row "Strava Price Free, or €10.99 a month or €69.99 a year Choose it for Friends, clubs and segments Too Many Watts Fitness, a heatmap and a training plan without a subscription":
+      - rowheader "Strava"
+      - cell "Price Free, or €10.99 a month or €69.99 a year"
+      - cell "Choose it for Friends, clubs and segments"
+      - cell "Too Many Watts Fitness, a heatmap and a training plan without a subscription"
+    - row "TrainingPeaks Price Free, or $19.95 a month or $134.99 a year Choose it for Training with a human coach Too Many Watts Your plan is included, not sold apart":
+      - rowheader "TrainingPeaks"
+      - cell "Price Free, or $19.95 a month or $134.99 a year"
+      - cell "Choose it for Training with a human coach"
+      - cell "Too Many Watts Your plan is included, not sold apart"
+    - row "Intervals.icu Price Free, or $4 a month as a supporter Choose it for Deep analysis on all your devices Too Many Watts Runs your trainer. Connect the two and use both":
+      - rowheader "Intervals.icu"
+      - cell "Price Free, or $4 a month as a supporter"
+      - cell "Choose it for Deep analysis on all your devices"
+      - cell "Too Many Watts Runs your trainer. Connect the two and use both"
+- paragraph: Prices from each app's own website on 26 December 2026; Zwift's from US press. They can differ in your country. All names belong to their owners.
+- heading "What you won't find here" [level=3]
+- list:
+  - listitem: Virtual worlds, races or friends to follow
+  - listitem: A direct link with Garmin
+  - listitem: "Many running workouts: there are 19"
+  - listitem: Trainers and sensors on an iPhone or iPad
+- heading "Get started" [level=2]
+- list:
+  - listitem:
+    - heading "Open it" [level=3]
+    - paragraph: In Chrome, Edge, Opera, Brave or Samsung Internet, on a computer or Android phone.
+    - paragraph:
+      - text: There is also a
+      - link "test version of an Android app":
+        - /url: https://github.com/tomvlf/toomanywatts/releases
+      - text: . Sensors, and recording with the screen off, do not work in it yet.
+  - listitem:
+    - heading "Bring your activities" [level=3]
+    - paragraph: A Strava export, FIT or GPX files, or connect Intervals.icu. Type a swim, or start from zero.
+  - listitem:
+    - heading "Pick a goal" [level=3]
+    - paragraph: And the days you can train. Your plan is ready at once.
+  - listitem:
+    - heading "Press Start" [level=3]
+    - paragraph: Connect your trainer and ride. No trainer? Your phone records rides outside too.
+- link "Open the app":
+  - /url: /
+- heading "Good to know" [level=2]
+- group: Which trainers work?
+- group: Does it work on an iPhone?
+- group: Where is my data?
+- group: Is there AI in it?
+- group: Is it medical advice?
+- contentinfo:
+  - paragraph: The screens show sample data.
+  - navigation "More":
+    - link "Privacy":
+      - /url: /privacy
+    - link "Source code":
+      - /url: https://github.com/tomvlf/toomanywatts
+    - link "Report a problem":
+      - /url: https://github.com/tomvlf/toomanywatts/issues

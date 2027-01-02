@@ -1,0 +1,24 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- main:
+  - heading "Ride cockpit" [level=1]
+  - region "Live ride":
+    - text: 100 watts
+    - status
+    - heading "Free ride" [level=2]
+    - paragraph: "--"
+    - paragraph: 0:02
+    - term: Cadence
+    - definition: 90 rpm
+    - term: Heart
+    - definition: 100 bpm
+    - term: Speed
+    - definition: "--"
+    - button "Pause"
+    - region "Ride paused":
+      - heading "Paused" [level=2]
+      - paragraph: 0:02
+      - button "Sensors and options"
+      - button "Resume"
+      - button "Finish"
+      - button "Discard"

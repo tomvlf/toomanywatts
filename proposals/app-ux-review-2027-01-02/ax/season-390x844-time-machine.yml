@@ -1,0 +1,91 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Main":
+  - list:
+    - listitem:
+      - link "Home":
+        - /url: /
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - button "Train"
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+- navigation "Athlete pages":
+  - list:
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+    - listitem:
+      - link "Time machine":
+        - /url: /time-machine
+  - link "Settings":
+    - /url: /settings
+- main:
+  - tabpanel "Numbers":
+    - paragraph: Today or 22 Dec
+    - 'heading "Time machine: Stronger now" [level=1]'
+    - paragraph: 1 of 1 numbers better
+    - group "Sport":
+      - text: Sport
+      - radio "Ride" [checked]
+      - radio "Run"
+    - list:
+      - listitem: 1 Fitness 18
+      - listitem: "-- Hours a week 4.3"
+      - listitem: "-- FTP --"
+      - listitem: "-- W per kg --"
+      - listitem: "-- Sprint --"
+      - listitem: "-- 1 min --"
+      - listitem: "-- 5 min --"
+    - table "22 December and you today":
+      - caption: 22 December and you today
+      - rowgroup:
+        - row "22 December Number Today":
+          - columnheader "22 December"
+          - columnheader "Number"
+          - columnheader "Today"
+      - rowgroup:
+        - row "1 Fitness 18 , better":
+          - cell "1"
+          - rowheader "Fitness"
+          - cell "18 , better"
+        - row "-- Hours a week 4.3":
+          - cell "--"
+          - rowheader "Hours a week"
+          - cell "4.3"
+        - row "-- FTP --":
+          - cell "--"
+          - rowheader "FTP"
+          - cell "--"
+        - row "-- W per kg --":
+          - cell "--"
+          - rowheader "W per kg"
+          - cell "--"
+        - row "-- Sprint --":
+          - cell "--"
+          - rowheader "Sprint"
+          - cell "--"
+        - row "-- 1 min --":
+          - cell "--"
+          - rowheader "1 min"
+          - cell "--"
+        - row "-- 5 min --":
+          - cell "--"
+          - rowheader "5 min"
+          - cell "--"
+  - tablist "Compare":
+    - tab "Numbers" [selected]
+    - tab "Climbs"
+    - tab "Power"
+    - tab "Bottles"
+  - region "The other you":
+    - slider "Compare with"
+    - button "Year ago" [disabled]
+    - button "Best"
+    - button "Month ago"

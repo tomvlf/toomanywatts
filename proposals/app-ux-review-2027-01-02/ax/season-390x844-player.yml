@@ -1,0 +1,37 @@
+- link "Skip to content":
+  - /url: "#main-content"
+- navigation "Main":
+  - list:
+    - listitem:
+      - link "Home":
+        - /url: /
+    - listitem:
+      - link "Coach":
+        - /url: /coach
+    - listitem:
+      - button "Train"
+    - listitem:
+      - link "Activities":
+        - /url: /activities
+    - listitem:
+      - link "Athlete":
+        - /url: /athlete
+- main:
+  - heading "Ride cockpit" [level=1]
+  - heading "Up next" [level=2]
+  - radiogroup "Sport":
+    - radio "Ride" [checked]
+    - text: Ride
+    - radio "Run"
+    - text: Run
+  - list:
+    - listitem:
+      - button "Start Sweet spot 2 × 20 min"
+      - paragraph: Sweet spot 2 × 20 min Today, 1 h 15
+    - listitem:
+      - button "Start Free ride"
+      - paragraph: Free ride Indoor
+    - listitem:
+      - button "Start Outside"
+      - paragraph: Outside GPS on
+  - 'button "Sensors and options: No sensors"': No sensors
